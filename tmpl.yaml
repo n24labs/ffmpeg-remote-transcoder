@@ -1,8 +1,8 @@
 - name: name
   type: folder
-  input_file_suffix_filter: ['.mp4', '.mov', '.avi']
-  outfile_file_suffix: -4k.mp4 # 合法后缀 .mp4 .mkv .webm .mov
-  command_template:
+  input-file-suffix-filter: ['.mp4', '.mov', '.avi']
+  outfile-file-suffix: -4k.mp4 # 合法后缀 .mp4 .mkv .webm .mov
+  command-template:
     - 'ffmpeg -y'
     - '${INPUTFILE}'
     - '-map 0:v:0'
@@ -18,8 +18,8 @@
 
 - name: 02
   type: file
-  outfile_file_suffix: -4k.mp4 # 合法后缀 .mp4 .mkv .webm .mov
-  command_template:
+  outfile-file-suffix: -4k.mp4 # 合法后缀 .mp4 .mkv .webm .mov
+  command-template:
     - 'ffmpeg -y'
     - '${INPUTFILE}'
     - '-map 0:v:0'
