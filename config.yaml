@@ -1,0 +1,51 @@
+host: 0.0.0.0
+port: 8911
+
+# 访问 webui 验证
+auth:
+    enable: false # 默认值为 false
+    username:
+    password:
+
+# 工作目录，存放临时生成的文件
+workspace: ./workspace
+
+max-task: 1
+# true 任务出错立，刻停止
+# false 任务出错，继续执行后续任务
+# 默认为 false
+disable_skip_error_task: false
+
+# 转码完成后，上传到指定的云端
+upload:
+    enable: false
+    tool: rclone
+    enable_encrypt_upload: false # 使用 7z 归档压缩加密后上传
+    # 上传成功后，删除原始文件
+    enable_delete_file2: false 
+    # 上传成功后，删除转码文件
+    disable_delete_file1: false
+
+ffmpeg:
+  # ffmpeg 的 bin 目录，不写或留空使用环境变量中存在的命令
+  # 包含 ffmpeg ffmproe
+  install_path: ''
+  command_template_file: './tmpl.yaml' 
+
+rclone:
+  remote_dir: onedrive:/temp
+
+# 暂不实现
+# https://github.com/tickstep/aliyunpan
+aliyunpan:
+
+7z:
+  password: '123456' # 密码
+  volume_sive: 4000 # 单位 mb
+  # 压缩文件使用随机名字，24位小写字母和数字的组合。默认值 false
+  enable_random_name: false 
+  # 加密文件名 默认值 false
+  enable_encrypt_filename: false 
+  # 只进行打包，不压缩，默认值 false
+  disable_only_archive: false 
+  enable_generate_checksum_file: false # 默认值 false
