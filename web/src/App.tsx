@@ -74,9 +74,6 @@ function QueueItem({
             <div className="truncate text-sm font-medium text-zinc-100" title={task.inputPath}>
               {basename(task.inputPath)}
             </div>
-            <div className="mt-0.5 truncate text-[11px] text-zinc-500" title={task.inputPath}>
-              {task.inputPath}
-            </div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -103,7 +100,6 @@ function QueueItem({
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <Badge color="zinc">{task.template}</Badge>
         <Badge color={task.templateType === 'folder' ? 'violet' : 'sky'}>
           {task.templateType.toUpperCase()}
         </Badge>
@@ -111,9 +107,6 @@ function QueueItem({
           {task.fileJobs.length} {task.fileJobs.length === 1 ? 'Job' : 'Jobs'}
         </Badge>
         {task.upload && <Badge color="amber">Upload</Badge>}
-      </div>
-      <div className="mt-2 truncate text-[11px] text-zinc-500" title={task.outputDir}>
-        Output: {task.outputDir}
       </div>
       {confirming && (
         <div className="mt-2.5 flex items-center justify-between gap-2 rounded border border-red-900/50 bg-red-950/30 px-2 py-1.5">

@@ -131,7 +131,6 @@ export function TaskCard({ task }: { task: Task }) {
             <span className="truncate text-sm font-semibold text-zinc-100" title={task.inputPath}>
               {basename(task.inputPath)}
             </span>
-            <Badge color="zinc">{task.template}</Badge>
             <Badge color={task.templateType === 'folder' ? 'violet' : 'sky'}>
               {task.templateType.toUpperCase()}
             </Badge>
