@@ -105,27 +105,10 @@ function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
   )
 }
 
-function summarizeJobs(jobs: FileJob[]): string {
-  const counts: Record<JobStatus, number> = {
-    queued: 0,
-    transcoding: 0,
-    uploading: 0,
-    completed: 0,
-    failed: 0,
-  }
-  for (const job of jobs) counts[job.status]++
-  const parts: string[] = []
-  if (counts.completed) parts.push(`${counts.completed} completed`)
-  if (counts.transcoding) parts.push(`${counts.transcoding} transcoding`)
-  if (counts.uploading) parts.push(`${counts.uploading} uploading`)
-  if (counts.queued) parts.push(`${counts.queued} queued`)
-  if (counts.failed) parts.push(`${counts.failed} failed`)
-  return parts.join(' · ')
-}
-
 export function TaskCard({ task }: { task: Task }) {
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null)
   const expanded = expandedOverride ?? task.status !== 'completed'
+  const completedCount = task.fileJobs.filter((job) => job.status === 'completed').length
 
   const avgProgress =
     task.fileJobs.length > 0
@@ -176,22 +159,25 @@ export function TaskCard({ task }: { task: Task }) {
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpandedOverride(!expanded)}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-950/40 px-2.5 py-1.5 text-left text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:bg-zinc-800/50 hover:text-zinc-200"
+          className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-950/40 px-2.5 py-1.5 text-left text-[11px] text-zinc-400 transition-colors hover:border-zinc-600 hover:bg-zinc-800/60"
         >
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="font-semibold uppercase tracking-wider">File Jobs</span>
-            <span className="text-zinc-500">({task.fileJobs.length})</span>
-            <span className="truncate text-zinc-500">{summarizeJobs(task.fileJobs)}</span>
-          </span>
-          <span className="flex shrink-0 items-center gap-1.5 text-zinc-500">
-            <span>{expanded ? 'Hide' : 'Show'}</span>
-            <span
-              className={`inline-block text-[10px] transition-transform ${
-                expanded ? 'rotate-90' : ''
-              }`}
-            >
-              ▸
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="font-semibold uppercase tracking-wider text-zinc-300">File Jobs</span>
+            <span className="rounded bg-zinc-800/80 px-1.5 py-0.5 font-mono text-xs font-semibold leading-none text-zinc-100">
+              {completedCount}/{task.fileJobs.length}
             </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-blue-500/40 bg-blue-500/10 px-2.5 py-1 text-[11px] font-semibold text-blue-300 transition-colors group-hover:border-blue-400/70 group-hover:bg-blue-500/20 group-hover:text-blue-200">
+            <span>{expanded ? 'Hide' : 'Show'}</span>
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`}
+            >
+              <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </span>
         </button>
         {expanded && (
