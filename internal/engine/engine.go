@@ -645,7 +645,10 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 
 	now := time.Now().UnixMilli()
 	job.FinishedAt = &now
-	if job.StartedAt != nil {
+	if job.UploadStartedAt != nil {
+		job.UploadElapsed = max(time.Since(time.UnixMilli(*job.UploadStartedAt)).Seconds(), job.UploadElapsed)
+	}
+	if job.Status != model.JobUploading && job.StartedAt != nil {
 		job.Elapsed = max(time.Since(time.UnixMilli(*job.StartedAt)).Seconds(), job.Elapsed)
 	}
 	if res.err != nil {
@@ -814,6 +817,9 @@ func (e *Engine) markUploading(taskID, jobID string) {
 	job.Speed = 0
 	job.ETA = new(0.0)
 	job.UploadProgress = new(0.0)
+	now := time.Now().UnixMilli()
+	job.UploadStartedAt = &now
+	job.UploadElapsed = 0
 	if job.StartedAt != nil {
 		job.Elapsed = max(time.Since(time.UnixMilli(*job.StartedAt)).Seconds(), job.Elapsed)
 	}
@@ -833,8 +839,8 @@ func (e *Engine) updateUploadProgress(taskID, jobID string, percent float64) {
 	}
 	v := min(max(percent, 0), 100)
 	job.UploadProgress = &v
-	if job.StartedAt != nil {
-		job.Elapsed = max(time.Since(time.UnixMilli(*job.StartedAt)).Seconds(), job.Elapsed)
+	if job.UploadStartedAt != nil {
+		job.UploadElapsed = max(time.Since(time.UnixMilli(*job.UploadStartedAt)).Seconds(), job.UploadElapsed)
 	}
 	e.broadcastTaskLocked(task)
 }

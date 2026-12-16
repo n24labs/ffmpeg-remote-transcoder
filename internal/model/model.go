@@ -32,19 +32,21 @@ type Task struct {
 }
 
 type FileJob struct {
-	ID             string   `json:"id"`
-	InputPath      string   `json:"inputPath"`
-	OutputPath     string   `json:"outputPath"`
-	Status         string   `json:"status"`
-	Error          string   `json:"error,omitempty"`
-	Duration       float64  `json:"duration"`
-	Progress       float64  `json:"progress"`
-	Speed          float64  `json:"speed"`
-	Elapsed        float64  `json:"elapsed"`
-	ETA            *float64 `json:"eta,omitempty"`
-	UploadProgress *float64 `json:"uploadProgress,omitempty"`
-	StartedAt      *int64   `json:"startedAt,omitempty"`
-	FinishedAt     *int64   `json:"finishedAt,omitempty"`
+	ID              string   `json:"id"`
+	InputPath       string   `json:"inputPath"`
+	OutputPath      string   `json:"outputPath"`
+	Status          string   `json:"status"`
+	Error           string   `json:"error,omitempty"`
+	Duration        float64  `json:"duration"`
+	Progress        float64  `json:"progress"`
+	Speed           float64  `json:"speed"`
+	Elapsed         float64  `json:"elapsed"`
+	ETA             *float64 `json:"eta,omitempty"`
+	UploadProgress  *float64 `json:"uploadProgress,omitempty"`
+	UploadElapsed   float64  `json:"uploadElapsed"`
+	UploadStartedAt *int64   `json:"uploadStartedAt,omitempty"`
+	StartedAt       *int64   `json:"startedAt,omitempty"`
+	FinishedAt      *int64   `json:"finishedAt,omitempty"`
 }
 
 func (t *Task) Clone() *Task {
@@ -60,6 +62,9 @@ func (t *Task) Clone() *Task {
 		}
 		if j.UploadProgress != nil {
 			jc.UploadProgress = new(*j.UploadProgress)
+		}
+		if j.UploadStartedAt != nil {
+			jc.UploadStartedAt = new(*j.UploadStartedAt)
 		}
 		if j.StartedAt != nil {
 			jc.StartedAt = new(*j.StartedAt)
@@ -146,6 +151,8 @@ func (t *Task) ResetJob(j *FileJob) {
 	j.Elapsed = 0
 	j.ETA = nil
 	j.UploadProgress = nil
+	j.UploadElapsed = 0
+	j.UploadStartedAt = nil
 	j.StartedAt = nil
 	j.FinishedAt = nil
 }

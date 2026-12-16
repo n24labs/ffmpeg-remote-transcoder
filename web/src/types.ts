@@ -25,6 +25,7 @@ export type FileJob = {
   elapsed: number
   eta?: number | null
   uploadProgress?: number | null
+  uploadElapsed: number
   startedAt?: number | null
   finishedAt?: number | null
 }

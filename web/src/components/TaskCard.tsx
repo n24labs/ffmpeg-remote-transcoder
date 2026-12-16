@@ -56,8 +56,19 @@ function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
       ) : (
         <div className="mt-2.5 space-y-3">
           <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Transcode
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-sky-300">
+                Transcode
+              </span>
+              <div className="font-mono text-[11px] leading-relaxed text-zinc-400">
+                <span>Progress: {formatPercent(job.progress)}</span>
+                <span className="mx-1.5 text-zinc-600">|</span>
+                <span>Speed: {formatSpeed(job.speed)}</span>
+                <span className="mx-1.5 text-zinc-600">|</span>
+                <span>Elapsed: {formatTime(job.elapsed)}</span>
+                <span className="mx-1.5 text-zinc-600">|</span>
+                <span>ETA: {formatTime(job.eta)}</span>
+              </div>
             </div>
             <div className="flex w-full max-w-sm items-center gap-2">
               <ProgressBar
@@ -69,21 +80,17 @@ function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
                 {formatPercent(job.progress)}
               </span>
             </div>
-            <div className="font-mono text-[11px] leading-relaxed text-zinc-400">
-              <span>Progress: {formatPercent(job.progress)}</span>
-              <span className="mx-1.5 text-zinc-600">|</span>
-              <span>Speed: {formatSpeed(job.speed)}</span>
-              <span className="mx-1.5 text-zinc-600">|</span>
-              <span>Elapsed: {formatTime(job.elapsed)}</span>
-              <span className="mx-1.5 text-zinc-600">|</span>
-              <span>ETA: {formatTime(job.eta)}</span>
-            </div>
           </div>
 
           {upload && (
             <div className="space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                Upload
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <span className="font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-violet-300">
+                  Upload
+                </span>
+                <div className="font-mono text-[11px] leading-relaxed text-zinc-400">
+                  <span>Elapsed: {formatTime(job.uploadElapsed)}</span>
+                </div>
               </div>
               <div className="flex w-full max-w-sm items-center gap-2">
                 <ProgressBar value={uploadValue} color={uploadColor} className="flex-1" />
