@@ -24,8 +24,28 @@ function defaultOutputDir(template: TemplateInfo | undefined, inputPath: string)
 const inputClass =
   'w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-emerald-500'
 
+function FolderIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
+      <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z" />
+    </svg>
+  )
+}
+
+function FileIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-4 w-4">
+      <path d="M6 3h8l4 4v14H6V3Z" />
+      <path d="M14 3v4h4" />
+    </svg>
+  )
+}
+
 export function CreateTaskDialog({ open, onOpenChange, meta, onCreate }: Props) {
   const templates = meta?.templates ?? []
+  const folderTemplates = templates.filter((t) => t.type === 'folder')
+  const fileTemplates = templates.filter((t) => t.type === 'file')
+
   const [templateName, setTemplateName] = useState('')
   const [inputPath, setInputPath] = useState('')
   const [outputDir, setOutputDir] = useState('')
@@ -36,6 +56,7 @@ export function CreateTaskDialog({ open, onOpenChange, meta, onCreate }: Props) 
   const [submitting, setSubmitting] = useState(false)
 
   const selected = templates.find((t) => t.name === templateName)
+  const isFolder = selected?.type === 'folder'
 
   useEffect(() => {
     if (!open) return
@@ -102,6 +123,22 @@ export function CreateTaskDialog({ open, onOpenChange, meta, onCreate }: Props) 
         ? 'Select Output Folder'
         : 'Create Task'
 
+  const modeTone = isFolder
+    ? {
+        box: 'border-violet-500/30 bg-violet-950/30',
+        icon: 'border-violet-500/40 bg-violet-500/10 text-violet-300',
+        title: 'text-violet-100',
+        desc: 'text-violet-200/70',
+        chip: 'border-violet-500/30 bg-violet-500/10 text-violet-200/80',
+      }
+    : {
+        box: 'border-sky-500/30 bg-sky-950/30',
+        icon: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
+        title: 'text-sky-100',
+        desc: 'text-sky-200/70',
+        chip: 'border-sky-500/30 bg-sky-500/10 text-sky-200/80',
+      }
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -115,28 +152,79 @@ export function CreateTaskDialog({ open, onOpenChange, meta, onCreate }: Props) 
                 <label className="block text-xs font-medium text-zinc-400">Template</label>
                 <Select.Root value={templateName} onValueChange={handleTemplateChange}>
                   <Select.Trigger className="flex w-full cursor-pointer items-center justify-between rounded-md border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-left text-sm text-zinc-100 outline-none focus:border-emerald-500 data-popup-open:border-emerald-500">
-                    <Select.Value placeholder="Select a template" />
+                    <Select.Value placeholder="Select a template">
+                      {() =>
+                        selected ? (
+                          <span className="flex items-center gap-2">
+                            <span>{selected.name}</span>
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase leading-none ${
+                                isFolder
+                                  ? 'border-violet-500/40 bg-violet-500/10 text-violet-300'
+                                  : 'border-sky-500/40 bg-sky-500/10 text-sky-300'
+                              }`}
+                            >
+                              {selected.type}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-zinc-500">Select a template</span>
+                        )
+                      }
+                    </Select.Value>
                     <Select.Icon className="text-zinc-500">▾</Select.Icon>
                   </Select.Trigger>
                   <Select.Portal>
                     <Select.Positioner sideOffset={6} className="z-[60]">
-                      <Select.Popup className="max-h-64 min-w-[var(--anchor-width)] overflow-y-auto rounded-md border border-zinc-700 bg-zinc-900 p-1 shadow-xl shadow-black/50 outline-none">
+                      <Select.Popup className="max-h-72 min-w-[var(--anchor-width)] overflow-y-auto rounded-md border border-zinc-700 bg-zinc-900 p-1 shadow-xl shadow-black/50 outline-none">
                         <Select.List>
-                          {templates.map((t) => (
-                            <Select.Item
-                              key={t.name}
-                              value={t.name}
-                              className="flex cursor-pointer items-center justify-between gap-3 rounded px-2.5 py-1.5 text-sm text-zinc-200 outline-none data-highlighted:bg-zinc-800 data-selected:text-emerald-300"
-                            >
-                              <span className="flex items-center gap-2">
-                                <Select.ItemText>{t.name}</Select.ItemText>
-                                <span className="text-[11px] text-zinc-500">
-                                  {t.type} · {t.outfileSuffix}
-                                </span>
-                              </span>
-                              <Select.ItemIndicator className="text-emerald-400">✓</Select.ItemIndicator>
-                            </Select.Item>
-                          ))}
+                          {folderTemplates.length > 0 && (
+                            <Select.Group>
+                              <Select.GroupLabel className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-violet-300/80">
+                                Folder templates
+                              </Select.GroupLabel>
+                              {folderTemplates.map((t) => (
+                                <Select.Item
+                                  key={t.name}
+                                  value={t.name}
+                                  className="flex cursor-pointer items-center justify-between gap-3 rounded px-2.5 py-1.5 text-sm text-zinc-200 outline-none data-highlighted:bg-zinc-800 data-selected:text-emerald-300"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <Select.ItemText>{t.name}</Select.ItemText>
+                                    <span className="font-mono text-[11px] text-zinc-500">
+                                      {t.outfileSuffix}
+                                    </span>
+                                  </span>
+                                  <Select.ItemIndicator className="text-emerald-400">✓</Select.ItemIndicator>
+                                </Select.Item>
+                              ))}
+                            </Select.Group>
+                          )}
+                          {folderTemplates.length > 0 && fileTemplates.length > 0 && (
+                            <Select.Separator className="my-1 h-px bg-zinc-800" />
+                          )}
+                          {fileTemplates.length > 0 && (
+                            <Select.Group>
+                              <Select.GroupLabel className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-sky-300/80">
+                                File templates
+                              </Select.GroupLabel>
+                              {fileTemplates.map((t) => (
+                                <Select.Item
+                                  key={t.name}
+                                  value={t.name}
+                                  className="flex cursor-pointer items-center justify-between gap-3 rounded px-2.5 py-1.5 text-sm text-zinc-200 outline-none data-highlighted:bg-zinc-800 data-selected:text-emerald-300"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <Select.ItemText>{t.name}</Select.ItemText>
+                                    <span className="font-mono text-[11px] text-zinc-500">
+                                      {t.outfileSuffix}
+                                    </span>
+                                  </span>
+                                  <Select.ItemIndicator className="text-emerald-400">✓</Select.ItemIndicator>
+                                </Select.Item>
+                              ))}
+                            </Select.Group>
+                          )}
                         </Select.List>
                       </Select.Popup>
                     </Select.Positioner>
@@ -144,16 +232,50 @@ export function CreateTaskDialog({ open, onOpenChange, meta, onCreate }: Props) 
                 </Select.Root>
               </div>
 
+              {selected && (
+                <div className={`flex items-start gap-3 rounded-lg border px-3.5 py-3 ${modeTone.box}`}>
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${modeTone.icon}`}
+                  >
+                    {isFolder ? <FolderIcon /> : <FileIcon />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`text-sm font-semibold ${modeTone.title}`}>
+                        {isFolder ? 'Folder Mode' : 'File Mode'}
+                      </span>
+                      <span
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none ${modeTone.chip}`}
+                      >
+                        output: &lt;input&gt;{selected.outfileSuffix}
+                      </span>
+                      {isFolder && selected.inputSuffixFilter.length > 0 && (
+                        <span
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none ${modeTone.chip}`}
+                        >
+                          input: {selected.inputSuffixFilter.join(' ')}
+                        </span>
+                      )}
+                    </div>
+                    <p className={`mt-1.5 text-xs leading-relaxed ${modeTone.desc}`}>
+                      {isFolder
+                        ? 'Processes all matching files directly inside the selected folder (non-recursive). Each matching file becomes a file job.'
+                        : 'Processes the single selected file as the only file job of the task.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-zinc-400">
-                  {selected?.type === 'folder' ? 'Input folder' : 'Input file'}
+                  {isFolder ? 'Input folder' : 'Input file'}
                 </label>
                 <div className="flex gap-2">
                   <input
                     className={inputClass}
                     value={inputPath}
                     onChange={(e) => handleInputChange(e.target.value)}
-                    placeholder={selected?.type === 'folder' ? 'Folder path on server' : 'File path on server'}
+                    placeholder={isFolder ? 'Folder path on server' : 'File path on server'}
                   />
                   <Button
                     variant="secondary"
