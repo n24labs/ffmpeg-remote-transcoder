@@ -50,5 +50,9 @@ export const api = {
   start: () => request<{ ok: boolean }>('/api/start', { method: 'POST' }),
   cancel: () => request<{ ok: boolean }>('/api/cancel', { method: 'POST' }),
   clear: () => request<{ ok: boolean }>('/api/clear', { method: 'POST' }),
+  reorderQueue: (taskIds: string[]) =>
+    request<{ ok: boolean }>('/api/queue/reorder', { method: 'POST', body: JSON.stringify({ taskIds }) }),
+  deleteTask: (taskId: string) =>
+    request<{ ok: boolean }>(`/api/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' }),
   browse: (path: string) => request<BrowseResponse>(`/api/browse?path=${encodeURIComponent(path)}`),
 }

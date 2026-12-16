@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { DragEvent } from 'react'
 import { basename } from './format'
 import type { Task } from './types'
 import { useTranscoder } from './hooks/useTranscoder'
@@ -6,19 +7,92 @@ import { CreateTaskDialog } from './components/CreateTaskDialog'
 import { TaskCard } from './components/TaskCard'
 import { Badge, Button, Panel } from './components/ui'
 
-function QueueItem({ task }: { task: Task }) {
+type QueueItemProps = {
+  task: Task
+  dragging: boolean
+  dragOver: boolean
+  onDragStart: (taskId: string) => void
+  onDragOver: (taskId: string) => void
+  onDragLeave: (taskId: string) => void
+  onDrop: (taskId: string) => void
+  onDragEnd: () => void
+  onDelete: (taskId: string) => void
+}
+
+function QueueItem({
+  task,
+  dragging,
+  dragOver,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
+  onDelete,
+}: QueueItemProps) {
+  const [confirming, setConfirming] = useState(false)
+
+  const handleDragStart = (e: DragEvent<HTMLElement>) => {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', task.id)
+    onDragStart(task.id)
+  }
+
   return (
-    <article className="rounded-md border border-zinc-800 bg-zinc-900/60 p-3">
+    <article
+      draggable
+      onDragStart={handleDragStart}
+      onDragOver={(e) => {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        onDragOver(task.id)
+      }}
+      onDragLeave={() => onDragLeave(task.id)}
+      onDrop={(e) => {
+        e.preventDefault()
+        onDrop(task.id)
+      }}
+      onDragEnd={onDragEnd}
+      className={`group rounded-md border bg-zinc-900/60 p-3 transition-colors ${
+        dragging
+          ? 'border-blue-500/60 opacity-40'
+          : dragOver
+            ? 'border-blue-500 bg-blue-950/30'
+            : 'border-zinc-800'
+      }`}
+    >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-zinc-100" title={task.inputPath}>
-            {basename(task.inputPath)}
-          </div>
-          <div className="mt-0.5 truncate text-[11px] text-zinc-500" title={task.inputPath}>
-            {task.inputPath}
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <span
+            className="mt-0.5 shrink-0 cursor-grab select-none text-sm leading-none tracking-tighter text-zinc-600 transition-colors group-hover:text-zinc-400 group-active:cursor-grabbing"
+            title="Drag to reorder"
+            aria-hidden="true"
+          >
+            ⋮⋮
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium text-zinc-100" title={task.inputPath}>
+              {basename(task.inputPath)}
+            </div>
+            <div className="mt-0.5 truncate text-[11px] text-zinc-500" title={task.inputPath}>
+              {task.inputPath}
+            </div>
           </div>
         </div>
-        <Badge color="zinc">Queued</Badge>
+        <div className="flex shrink-0 items-center gap-1">
+          <Badge color="zinc">Queued</Badge>
+          {!confirming && (
+            <button
+              type="button"
+              title="Remove from queue"
+              aria-label="Remove from queue"
+              className="ml-0.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded text-sm leading-none text-zinc-500 transition-colors hover:bg-red-950/60 hover:text-red-300"
+              onClick={() => setConfirming(true)}
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <Badge color="zinc">{task.template}</Badge>
@@ -31,6 +105,27 @@ function QueueItem({ task }: { task: Task }) {
       <div className="mt-2 truncate text-[11px] text-zinc-500" title={task.outputDir}>
         Output: {task.outputDir}
       </div>
+      {confirming && (
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded border border-red-900/50 bg-red-950/30 px-2 py-1.5">
+          <span className="text-[11px] text-red-200/90">Remove from queue?</span>
+          <div className="flex shrink-0 gap-1.5">
+            <button
+              type="button"
+              className="cursor-pointer rounded bg-red-600 px-2 py-0.5 text-[11px] font-medium text-white transition-colors hover:bg-red-500"
+              onClick={() => onDelete(task.id)}
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              className="cursor-pointer rounded px-2 py-0.5 text-[11px] text-zinc-300 transition-colors hover:bg-zinc-800"
+              onClick={() => setConfirming(false)}
+            >
+              Keep
+            </button>
+          </div>
+        </div>
+      )}
     </article>
   )
 }
@@ -40,14 +135,32 @@ function EmptyState({ text }: { text: string }) {
 }
 
 export default function App() {
-  const { meta, tasks, started, connected, error, clearError, createTask, start, cancel, clear } = useTranscoder()
+  const {
+    meta,
+    tasks,
+    started,
+    connected,
+    error,
+    clearError,
+    createTask,
+    start,
+    cancel,
+    clear,
+    reorderQueue,
+    deleteTask,
+  } = useTranscoder()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
 
   const queued = useMemo(
     () =>
       tasks
         .filter((task) => task.status === 'queued')
-        .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)),
+        .sort(
+          (a, b) =>
+            a.queueOrder - b.queueOrder || a.createdAt - b.createdAt || a.id.localeCompare(b.id),
+        ),
     [tasks],
   )
   const active = useMemo(
@@ -62,6 +175,25 @@ export default function App() {
     task.fileJobs.some((job) => job.status === 'transcoding' || job.status === 'uploading'),
   )
   const canClear = active.some((task) => task.status === 'completed' || task.status === 'failed')
+
+  const resetDrag = () => {
+    setDraggingId(null)
+    setDragOverId(null)
+  }
+
+  const handleDrop = (targetId: string) => {
+    const sourceId = draggingId
+    resetDrag()
+    if (!sourceId || sourceId === targetId) return
+    const ids = queued.map((task) => task.id)
+    const from = ids.indexOf(sourceId)
+    const to = ids.indexOf(targetId)
+    if (from < 0 || to < 0) return
+    const next = [...ids]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    void reorderQueue(next)
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -124,9 +256,22 @@ export default function App() {
           {queued.length === 0 ? (
             <EmptyState text="Queue is empty. Create a task to get started." />
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2" onDragOver={(e) => e.preventDefault()}>
               {queued.map((task) => (
-                <QueueItem key={task.id} task={task} />
+                <QueueItem
+                  key={task.id}
+                  task={task}
+                  dragging={draggingId === task.id}
+                  dragOver={dragOverId === task.id && draggingId !== task.id}
+                  onDragStart={setDraggingId}
+                  onDragOver={(id) => {
+                    if (draggingId && draggingId !== id) setDragOverId(id)
+                  }}
+                  onDragLeave={(id) => setDragOverId((prev) => (prev === id ? null : prev))}
+                  onDrop={handleDrop}
+                  onDragEnd={resetDrag}
+                  onDelete={(id) => void deleteTask(id)}
+                />
               ))}
             </div>
           )}

@@ -68,6 +68,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/start", s.handleStart)
 	mux.HandleFunc("POST /api/cancel", s.handleCancel)
 	mux.HandleFunc("POST /api/clear", s.handleClear)
+	mux.HandleFunc("POST /api/queue/reorder", s.handleReorderQueue)
+	mux.HandleFunc("DELETE /api/tasks/{id}", s.handleDeleteTask)
 	mux.HandleFunc("GET /api/browse", s.handleBrowse)
 	mux.HandleFunc("GET /api/ws", s.hub.ServeWS)
 	mux.HandleFunc("/", s.handleStatic)
@@ -182,6 +184,36 @@ func (s *Server) handleCancel(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleClear(w http.ResponseWriter, r *http.Request) {
 	s.engine.Clear()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+type reorderRequest struct {
+	TaskIDs []string `json:"taskIds"`
+}
+
+func (s *Server) handleReorderQueue(w http.ResponseWriter, r *http.Request) {
+	var req reorderRequest
+	if err := json.Unmarshal(readBody(r), &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
+		return
+	}
+	if err := s.engine.ReorderQueue(req.TaskIDs); err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, engine.ErrQueueChanged) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := s.engine.DeleteQueuedTask(id); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

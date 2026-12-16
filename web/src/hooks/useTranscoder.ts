@@ -57,6 +57,14 @@ export function useTranscoder() {
             case 'runtime':
               setStarted(msg.started)
               break
+            case 'queue_reordered':
+              setTasks((prev) =>
+                prev.map((task) => {
+                  const index = msg.taskIds.indexOf(task.id)
+                  return index >= 0 ? { ...task, queueOrder: index + 1 } : task
+                }),
+              )
+              break
           }
         } catch (err) {
           console.error('invalid websocket message', err)
@@ -103,6 +111,38 @@ export function useTranscoder() {
   const cancel = useCallback(() => runAction(() => api.cancel()), [runAction])
   const clear = useCallback(() => runAction(() => api.clear()), [runAction])
 
+  const reorderQueue = useCallback(async (taskIds: string[]) => {
+    setError(null)
+    setTasks((prev) =>
+      prev.map((task) => {
+        const index = taskIds.indexOf(task.id)
+        return index >= 0 ? { ...task, queueOrder: index + 1 } : task
+      }),
+    )
+    try {
+      await api.reorderQueue(taskIds)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      try {
+        const snapshot = await api.tasks()
+        setTasks(snapshot.tasks ?? [])
+        setStarted(snapshot.started)
+      } catch {
+        // keep current state; the next websocket event or refresh will resync
+      }
+    }
+  }, [])
+
+  const deleteTask = useCallback(async (taskId: string) => {
+    setError(null)
+    try {
+      await api.deleteTask(taskId)
+      setTasks((prev) => prev.filter((task) => task.id !== taskId))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }, [])
+
   return {
     meta,
     tasks,
@@ -114,5 +154,7 @@ export function useTranscoder() {
     start,
     cancel,
     clear,
+    reorderQueue,
+    deleteTask,
   }
 }

@@ -100,7 +100,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 ## Behaviour
 
 - **Task**: a created job with input path, output directory, template and upload flag. Folder tasks expand into multiple File Jobs at creation.
-- **Queue / Active Tasks**: two GUI regions. `New Task` opens the Create Task panel (template select, server-side file/folder browser, output directory, upload checkbox if enabled).
+- **Queue / Active Tasks**: two GUI regions. `New Task` opens the Create Task panel (template select, server-side file/folder browser, output directory, upload checkbox if enabled). Queued tasks can be reordered by drag and drop, and removed from the queue with the × button (with inline confirmation).
 - **Start**: processes queued tasks until the queue is empty; new tasks can be added while running.
 - **Cancel**: stops all currently running File Jobs (transcoding or uploading), deletes their partial/output files and temporary archives, and puts unfinished tasks back into the queue. Already completed File Jobs/Tasks are not revoked.
 - **Clear**: removes completed and failed tasks from the Active Tasks area.

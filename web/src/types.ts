@@ -38,6 +38,7 @@ export type Task = {
   upload: boolean
   status: TaskStatus
   error?: string
+  queueOrder: number
   createdAt: number
   startedAt?: number | null
   finishedAt?: number | null
@@ -48,7 +49,8 @@ export type SnapshotMsg = { type: 'snapshot'; tasks: Task[]; started: boolean }
 export type TaskUpdatedMsg = { type: 'task_updated'; task: Task }
 export type TaskRemovedMsg = { type: 'task_removed'; taskId: string }
 export type RuntimeMsg = { type: 'runtime'; started: boolean }
-export type WsMessage = SnapshotMsg | TaskUpdatedMsg | TaskRemovedMsg | RuntimeMsg
+export type QueueReorderedMsg = { type: 'queue_reordered'; taskIds: string[] }
+export type WsMessage = SnapshotMsg | TaskUpdatedMsg | TaskRemovedMsg | RuntimeMsg | QueueReorderedMsg
 
 export type BrowseEntry = {
   name: string

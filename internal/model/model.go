@@ -24,6 +24,7 @@ type Task struct {
 	Upload       bool       `json:"upload"`
 	Status       string     `json:"status"`
 	Error        string     `json:"error,omitempty"`
+	QueueOrder   int64      `json:"queueOrder"`
 	CreatedAt    int64      `json:"createdAt"`
 	StartedAt    *int64     `json:"startedAt,omitempty"`
 	FinishedAt   *int64     `json:"finishedAt,omitempty"`

@@ -23,7 +23,10 @@ import (
 	"ffmpeg-remote-transcoder/internal/upload"
 )
 
-var ErrQueueEmpty = errors.New("queue is empty")
+var (
+	ErrQueueEmpty   = errors.New("queue is empty")
+	ErrQueueChanged = errors.New("queue changed, please refresh and try again")
+)
 
 type CreateTaskRequest struct {
 	Template  string `json:"template"`
@@ -53,6 +56,11 @@ type RuntimeEvent struct {
 	Started bool   `json:"started"`
 }
 
+type QueueReorderedEvent struct {
+	Type    string   `json:"type"`
+	TaskIDs []string `json:"taskIds"`
+}
+
 type jobRun struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
@@ -75,10 +83,11 @@ type Engine struct {
 	notifier  notify.Notifier
 	rootCtx   context.Context
 
-	tasks   map[string]*model.Task
-	started bool
-	running int
-	jobRuns map[string]*jobRun
+	tasks          map[string]*model.Task
+	started        bool
+	running        int
+	jobRuns        map[string]*jobRun
+	nextQueueOrder int64
 
 	batchStartedAt time.Time
 	batchSucceeded int
@@ -119,8 +128,15 @@ func (e *Engine) loadTasks() error {
 	if err != nil {
 		return err
 	}
+	var maxOrder int64
 	for _, task := range tasks {
 		changed := false
+		if task.QueueOrder == 0 {
+			e.nextQueueOrder++
+			task.QueueOrder = e.nextQueueOrder
+			changed = true
+		}
+		maxOrder = max(maxOrder, task.QueueOrder)
 		for _, job := range task.FileJobs {
 			if job.Status == model.JobTranscoding || job.Status == model.JobUploading {
 				_ = os.Remove(job.OutputPath)
@@ -164,6 +180,7 @@ func (e *Engine) loadTasks() error {
 		}
 		e.tasks[task.ID] = task
 	}
+	e.nextQueueOrder = max(e.nextQueueOrder, maxOrder)
 	return nil
 }
 
@@ -298,6 +315,8 @@ func (e *Engine) CreateTask(req CreateTaskRequest) (*model.Task, error) {
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.nextQueueOrder++
+	task.QueueOrder = e.nextQueueOrder
 	e.tasks[task.ID] = task
 	e.saveTaskLocked(task)
 	e.broadcastTaskLocked(task)
@@ -365,6 +384,52 @@ func (e *Engine) Clear() {
 	}
 }
 
+func (e *Engine) ReorderQueue(taskIDs []string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	queued := make(map[string]*model.Task, len(taskIDs))
+	for _, task := range e.tasks {
+		if task.Status == model.TaskQueued {
+			queued[task.ID] = task
+		}
+	}
+	if len(taskIDs) != len(queued) {
+		return ErrQueueChanged
+	}
+	seen := make(map[string]struct{}, len(taskIDs))
+	for _, id := range taskIDs {
+		if _, ok := queued[id]; !ok {
+			return ErrQueueChanged
+		}
+		if _, dup := seen[id]; dup {
+			return ErrQueueChanged
+		}
+		seen[id] = struct{}{}
+	}
+	for i, id := range taskIDs {
+		task := queued[id]
+		task.QueueOrder = int64(i + 1)
+		e.saveTaskLocked(task)
+	}
+	e.hub.Broadcast(QueueReorderedEvent{Type: "queue_reordered", TaskIDs: slices.Clone(taskIDs)})
+	return nil
+}
+
+func (e *Engine) DeleteQueuedTask(taskID string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	task, ok := e.tasks[taskID]
+	if !ok {
+		return errors.New("task not found")
+	}
+	if task.Status != model.TaskQueued {
+		return errors.New("only queued tasks can be deleted")
+	}
+	e.deleteTaskLocked(taskID)
+	return nil
+}
+
 func (e *Engine) scheduleLocked() {
 	if !e.started {
 		return
@@ -413,6 +478,17 @@ func (e *Engine) nextQueuedJobLocked() (*model.Task, *model.FileJob) {
 		return nil, nil
 	}
 	slices.SortFunc(tasks, func(a, b *model.Task) int {
+		aRunning := a.Status == model.TaskRunning
+		bRunning := b.Status == model.TaskRunning
+		if aRunning != bRunning {
+			if aRunning {
+				return -1
+			}
+			return 1
+		}
+		if c := cmpInt64(a.QueueOrder, b.QueueOrder); c != 0 {
+			return c
+		}
 		if c := cmpInt64(a.CreatedAt, b.CreatedAt); c != 0 {
 			return c
 		}
