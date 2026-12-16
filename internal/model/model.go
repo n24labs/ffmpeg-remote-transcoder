@@ -1,0 +1,150 @@
+package model
+
+import "slices"
+
+const (
+	TaskQueued    = "queued"
+	TaskRunning   = "running"
+	TaskCompleted = "completed"
+	TaskFailed    = "failed"
+
+	JobQueued      = "queued"
+	JobTranscoding = "transcoding"
+	JobUploading   = "uploading"
+	JobCompleted   = "completed"
+	JobFailed      = "failed"
+)
+
+type Task struct {
+	ID           string     `json:"id"`
+	Template     string     `json:"template"`
+	TemplateType string     `json:"templateType"`
+	InputPath    string     `json:"inputPath"`
+	OutputDir    string     `json:"outputDir"`
+	Upload       bool       `json:"upload"`
+	Status       string     `json:"status"`
+	Error        string     `json:"error,omitempty"`
+	CreatedAt    int64      `json:"createdAt"`
+	StartedAt    *int64     `json:"startedAt,omitempty"`
+	FinishedAt   *int64     `json:"finishedAt,omitempty"`
+	FileJobs     []*FileJob `json:"fileJobs"`
+}
+
+type FileJob struct {
+	ID             string   `json:"id"`
+	InputPath      string   `json:"inputPath"`
+	OutputPath     string   `json:"outputPath"`
+	Status         string   `json:"status"`
+	Error          string   `json:"error,omitempty"`
+	Duration       float64  `json:"duration"`
+	Progress       float64  `json:"progress"`
+	Speed          float64  `json:"speed"`
+	Elapsed        float64  `json:"elapsed"`
+	ETA            *float64 `json:"eta,omitempty"`
+	UploadProgress *float64 `json:"uploadProgress,omitempty"`
+	StartedAt      *int64   `json:"startedAt,omitempty"`
+	FinishedAt     *int64   `json:"finishedAt,omitempty"`
+}
+
+func (t *Task) Clone() *Task {
+	if t == nil {
+		return nil
+	}
+	c := *t
+	c.FileJobs = make([]*FileJob, len(t.FileJobs))
+	for i, j := range t.FileJobs {
+		jc := *j
+		if j.ETA != nil {
+			jc.ETA = new(*j.ETA)
+		}
+		if j.UploadProgress != nil {
+			jc.UploadProgress = new(*j.UploadProgress)
+		}
+		if j.StartedAt != nil {
+			jc.StartedAt = new(*j.StartedAt)
+		}
+		if j.FinishedAt != nil {
+			jc.FinishedAt = new(*j.FinishedAt)
+		}
+		c.FileJobs[i] = &jc
+	}
+	if t.StartedAt != nil {
+		c.StartedAt = new(*t.StartedAt)
+	}
+	if t.FinishedAt != nil {
+		c.FinishedAt = new(*t.FinishedAt)
+	}
+	return &c
+}
+
+func (t *Task) HasQueuedJob() bool {
+	return slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
+		return j.Status == JobQueued
+	})
+}
+
+func (t *Task) HasActiveJob() bool {
+	return slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
+		return j.Status == JobTranscoding || j.Status == JobUploading
+	})
+}
+
+func (t *Task) AllJobsCompleted() bool {
+	return len(t.FileJobs) > 0 && !slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
+		return j.Status != JobCompleted
+	})
+}
+
+// Recompute derives the task status from its file jobs. It keeps a running task
+// running while it still has queued jobs waiting for a free worker slot.
+func (t *Task) Recompute(started bool) {
+	if len(t.FileJobs) == 0 {
+		t.Status = TaskFailed
+		if t.Error == "" {
+			t.Error = "no files to process"
+		}
+		return
+	}
+	switch {
+	case t.HasActiveJob():
+		t.Status = TaskRunning
+	case t.HasQueuedJob():
+		switch {
+		case t.Status == TaskRunning && started:
+			// Waiting for a free slot.
+		case t.Status == TaskFailed:
+			// Stop-on-error abandoned the remaining jobs.
+		default:
+			t.Status = TaskQueued
+			t.StartedAt = nil
+			t.FinishedAt = nil
+		}
+	default:
+		if t.AllJobsCompleted() {
+			t.Status = TaskCompleted
+			t.Error = ""
+		} else {
+			t.Status = TaskFailed
+			if t.Error == "" {
+				for _, j := range t.FileJobs {
+					if j.Status == JobFailed && j.Error != "" {
+						t.Error = j.Error
+						break
+					}
+				}
+			}
+		}
+	}
+}
+
+func (t *Task) ResetJob(j *FileJob) {
+	j.Status = JobQueued
+	j.Error = ""
+	j.Progress = 0
+	j.Speed = 0
+	j.Elapsed = 0
+	j.ETA = nil
+	j.UploadProgress = nil
+	j.StartedAt = nil
+	j.FinishedAt = nil
+}

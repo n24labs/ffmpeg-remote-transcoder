@@ -1,0 +1,72 @@
+export type TemplateInfo = {
+  name: string
+  type: 'folder' | 'file'
+  outfileSuffix: string
+  inputSuffixFilter: string[]
+}
+
+export type Meta = {
+  templates: TemplateInfo[]
+  uploadEnabled: boolean
+}
+
+export type JobStatus = 'queued' | 'transcoding' | 'uploading' | 'completed' | 'failed'
+export type TaskStatus = 'queued' | 'running' | 'completed' | 'failed'
+
+export type FileJob = {
+  id: string
+  inputPath: string
+  outputPath: string
+  status: JobStatus
+  error?: string
+  duration: number
+  progress: number
+  speed: number
+  elapsed: number
+  eta?: number | null
+  uploadProgress?: number | null
+  startedAt?: number | null
+  finishedAt?: number | null
+}
+
+export type Task = {
+  id: string
+  template: string
+  templateType: 'folder' | 'file'
+  inputPath: string
+  outputDir: string
+  upload: boolean
+  status: TaskStatus
+  error?: string
+  createdAt: number
+  startedAt?: number | null
+  finishedAt?: number | null
+  fileJobs: FileJob[]
+}
+
+export type SnapshotMsg = { type: 'snapshot'; tasks: Task[]; started: boolean }
+export type TaskUpdatedMsg = { type: 'task_updated'; task: Task }
+export type TaskRemovedMsg = { type: 'task_removed'; taskId: string }
+export type RuntimeMsg = { type: 'runtime'; started: boolean }
+export type WsMessage = SnapshotMsg | TaskUpdatedMsg | TaskRemovedMsg | RuntimeMsg
+
+export type BrowseEntry = {
+  name: string
+  path: string
+  isDir: boolean
+  size: number
+  ext?: string
+}
+
+export type BrowseResponse = {
+  path: string
+  parent: string
+  entries: BrowseEntry[]
+}
+
+export type CreateTaskPayload = {
+  template: string
+  inputPath: string
+  outputDir: string
+  upload: boolean
+}

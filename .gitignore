@@ -46,3 +46,10 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# build outputs
+/bin/
+/dist/
+*.exe
+/web/node_modules/
+/web/dist/

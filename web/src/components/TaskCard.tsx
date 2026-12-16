@@ -1,0 +1,152 @@
+import { basename, formatPercent, formatSpeed, formatTime } from '../format'
+import type { FileJob, JobStatus, Task, TaskStatus } from '../types'
+import { Badge, ProgressBar } from './ui'
+
+const jobStatusLabel: Record<JobStatus, string> = {
+  queued: 'Queued',
+  transcoding: 'Transcoding',
+  uploading: 'Uploading',
+  completed: 'Completed',
+  failed: 'Failed',
+}
+
+const jobStatusColor: Record<JobStatus, 'zinc' | 'sky' | 'emerald' | 'red' | 'violet'> = {
+  queued: 'zinc',
+  transcoding: 'sky',
+  uploading: 'violet',
+  completed: 'emerald',
+  failed: 'red',
+}
+
+const taskStatusLabel: Record<TaskStatus, string> = {
+  queued: 'Queued',
+  running: 'Running',
+  completed: 'Completed',
+  failed: 'Failed',
+}
+
+const taskStatusColor: Record<TaskStatus, 'zinc' | 'sky' | 'emerald' | 'red'> = {
+  queued: 'zinc',
+  running: 'sky',
+  completed: 'emerald',
+  failed: 'red',
+}
+
+function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
+  const uploadValue = job.uploadProgress ?? 0
+  const uploadColor = job.status === 'failed' ? 'red' : job.status === 'uploading' ? 'sky' : 'emerald'
+
+  return (
+    <div className="rounded-md border border-zinc-800/80 bg-zinc-950/50 px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-zinc-100" title={job.inputPath}>
+            {basename(job.inputPath)}
+          </div>
+          <div className="truncate text-[11px] text-zinc-500" title={job.inputPath}>
+            {job.inputPath}
+          </div>
+        </div>
+        <Badge color={jobStatusColor[job.status]}>{jobStatusLabel[job.status]}</Badge>
+      </div>
+
+      {job.status === 'queued' ? (
+        <div className="mt-2 text-xs text-zinc-500">Waiting in queue</div>
+      ) : (
+        <div className="mt-2 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <ProgressBar
+              value={job.progress}
+              color={job.status === 'failed' ? 'red' : job.status === 'uploading' ? 'sky' : 'emerald'}
+              className="flex-1"
+            />
+            <span className="w-16 text-right font-mono text-xs text-zinc-400">
+              {formatPercent(job.progress)}
+            </span>
+          </div>
+          <div className="font-mono text-[11px] leading-relaxed text-zinc-400">
+            <span>Progress: {formatPercent(job.progress)}</span>
+            <span className="mx-1.5 text-zinc-600">|</span>
+            <span>Speed: {formatSpeed(job.speed)}</span>
+            <span className="mx-1.5 text-zinc-600">|</span>
+            <span>Elapsed: {formatTime(job.elapsed)}</span>
+            <span className="mx-1.5 text-zinc-600">|</span>
+            <span>ETA: {formatTime(job.eta)}</span>
+          </div>
+
+          {upload && (
+            <div className="space-y-1 pt-0.5">
+              <div className="flex items-center gap-2">
+                <span className="w-14 shrink-0 text-[11px] text-zinc-500">Upload</span>
+                <ProgressBar value={uploadValue} color={uploadColor} className="flex-1" />
+                <span className="w-16 text-right font-mono text-xs text-zinc-400">
+                  {job.uploadProgress == null ? 'Pending' : formatPercent(job.uploadProgress)}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {job.error && (
+        <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap break-words rounded border border-red-900/60 bg-red-950/40 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-red-300">
+          {job.error}
+        </pre>
+      )}
+    </div>
+  )
+}
+
+export function TaskCard({ task }: { task: Task }) {
+  const avgProgress =
+    task.fileJobs.length > 0
+      ? task.fileJobs.reduce((sum, job) => sum + (job.status === 'queued' ? 0 : job.progress), 0) /
+        task.fileJobs.length
+      : 0
+
+  return (
+    <article className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-sm font-semibold text-zinc-100" title={task.inputPath}>
+              {basename(task.inputPath)}
+            </span>
+            <Badge color="zinc">{task.template}</Badge>
+            <Badge color={task.templateType === 'folder' ? 'violet' : 'sky'}>
+              {task.templateType}
+            </Badge>
+            {task.upload && <Badge color="amber">Upload</Badge>}
+          </div>
+          <div className="mt-1 truncate text-[11px] text-zinc-500" title={`${task.inputPath} → ${task.outputDir}`}>
+            {task.inputPath} → {task.outputDir}
+          </div>
+        </div>
+        <Badge color={taskStatusColor[task.status]}>{taskStatusLabel[task.status]}</Badge>
+      </div>
+
+      <div className="mt-2.5 flex items-center gap-2">
+        <ProgressBar
+          value={task.status === 'completed' ? 100 : avgProgress}
+          color={task.status === 'failed' ? 'red' : task.status === 'completed' ? 'emerald' : 'sky'}
+          className="flex-1"
+        />
+        <span className="w-16 text-right font-mono text-[11px] text-zinc-500">
+          {task.status === 'completed' ? '100.00%' : formatPercent(avgProgress)}
+        </span>
+      </div>
+
+      {task.error && (
+        <pre className="mt-2.5 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded border border-red-900/60 bg-red-950/40 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-red-300">
+          {task.error}
+        </pre>
+      )}
+
+      <div className="mt-3 space-y-2">
+        {task.fileJobs.map((job) => (
+          <JobRow key={job.id} job={job} upload={task.upload} />
+        ))}
+      </div>
+    </article>
+  )
+}

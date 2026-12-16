@@ -24,9 +24,9 @@ upload:
     tool: rclone
     enable-encrypt-upload: false # 使用 7z 归档压缩加密后上传
     # 上传成功后，删除原始文件
-    enable-delete-file2: false 
+    enable-delete-original-file: false
     # 上传成功后，删除转码文件
-    disable-delete-file1: false
+    disable-delete-transcoded-file: false
 
 ffmpeg:
   # ffmpeg 的 bin 目录，不写或留空使用环境变量中存在的命令
@@ -43,14 +43,15 @@ aliyunpan:
 
 7z:
   password: '123456' # 密码
-  volume-sive: 4000 # 单位 mb
+  volume-size: 4000 # 分卷大小，单位 mb
   # 压缩文件使用随机名字，24位小写字母和数字的组合。默认值 false
-  enable-random-name: false 
+  enable-random-name: false
   # 加密文件名 默认值 false
-  enable-encrypt-filename: false 
-  # 只进行打包，不压缩，默认值 false
-  disable-only-archive: false 
-  enable-generate-checksum-file: false # 默认值 false
+  enable-encrypt-filename: false
+  # 只进行打包，不压缩；设为 true 则使用 7z 默认压缩等级。默认值 false
+  disable-only-archive: false
+  # 生成转码文件的 sha256 校验文件并一起打包。默认值 false
+  enable-generate-checksum-file: false
 
 # 暂不实现
 notify:

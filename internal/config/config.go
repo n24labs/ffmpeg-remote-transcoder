@@ -1,0 +1,158 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"gopkg.in/yaml.v3"
+)
+
+type Config struct {
+	Host string     `yaml:"host"`
+	Port int        `yaml:"port"`
+	Auth AuthConfig `yaml:"auth"`
+
+	// Workspace holds temporary files and the SQLite database.
+	Workspace string `yaml:"workspace"`
+
+	// MaxJob is the maximum number of concurrently running File Jobs.
+	MaxJob int `yaml:"max-job"`
+
+	// DisableSkipErrorJob: true stops the whole batch on the first failed File Job,
+	// false (default) continues with the remaining jobs.
+	DisableSkipErrorJob bool `yaml:"disable-skip-erro-job"`
+
+	// DisableAutoHideCompletedTasks: false (default) hides completed tasks automatically.
+	DisableAutoHideCompletedTasks bool `yaml:"disable-auto-hide-completed-tasks"`
+
+	Upload   UploadConfig   `yaml:"upload"`
+	FFmpeg   FFmpegConfig   `yaml:"ffmpeg"`
+	Rclone   RcloneConfig   `yaml:"rclone"`
+	SevenZip SevenZipConfig `yaml:"7z"`
+
+	// Reserved extension points. They are parsed but not implemented yet.
+	Aliyunpan any `yaml:"aliyunpan"`
+	Notify    any `yaml:"notify"`
+
+	// BaseDir is the directory containing the config file. Relative paths in the
+	// config are resolved against it.
+	BaseDir string `yaml:"-"`
+}
+
+type AuthConfig struct {
+	Enable   bool   `yaml:"enable"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+}
+
+type UploadConfig struct {
+	Enable                      bool   `yaml:"enable"`
+	Tool                        string `yaml:"tool"`
+	EnableEncryptUpload         bool   `yaml:"enable-encrypt-upload"`
+	EnableDeleteOriginalFile    bool   `yaml:"enable-delete-original-file"`
+	DisableDeleteTranscodedFile bool   `yaml:"disable-delete-transcoded-file"`
+}
+
+type FFmpegConfig struct {
+	InstallPath         string `yaml:"install-path"`
+	CommandTemplateFile string `yaml:"command-template-file"`
+}
+
+type RcloneConfig struct {
+	RemoteDir string `yaml:"remote-dir"`
+}
+
+type SevenZipConfig struct {
+	Password                   string `yaml:"password"`
+	VolumeSize                 int    `yaml:"volume-size"`
+	EnableRandomName           bool   `yaml:"enable-random-name"`
+	EnableEncryptFilename      bool   `yaml:"enable-encrypt-filename"`
+	DisableOnlyArchive         bool   `yaml:"disable-only-archive"`
+	EnableGenerateChecksumFile bool   `yaml:"enable-generate-checksum-file"`
+}
+
+func defaults() Config {
+	return Config{
+		Host:      "0.0.0.0",
+		Port:      8911,
+		Workspace: "./workspace",
+		MaxJob:    1,
+		Upload: UploadConfig{
+			Tool: "rclone",
+		},
+		FFmpeg: FFmpegConfig{
+			CommandTemplateFile: "./tmpl.yaml",
+		},
+		SevenZip: SevenZipConfig{
+			VolumeSize: 4000,
+		},
+	}
+}
+
+func Load(path string) (*Config, error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("resolve config path: %w", err)
+	}
+
+	data, err := os.ReadFile(absPath)
+	if err != nil {
+		return nil, fmt.Errorf("read config: %w", err)
+	}
+
+	cfg := defaults()
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("parse config: %w", err)
+	}
+
+	cfg.BaseDir = filepath.Dir(absPath)
+	cfg.Workspace = resolvePath(cfg.BaseDir, cfg.Workspace)
+	cfg.FFmpeg.CommandTemplateFile = resolvePath(cfg.BaseDir, cfg.FFmpeg.CommandTemplateFile)
+
+	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+func (c *Config) validate() error {
+	if c.Port < 1 || c.Port > 65535 {
+		return fmt.Errorf("invalid port: %d", c.Port)
+	}
+	if c.MaxJob < 1 {
+		return fmt.Errorf("max-job must be >= 1, got %d", c.MaxJob)
+	}
+	if c.Workspace == "" {
+		return errors.New("workspace must not be empty")
+	}
+	if c.Auth.Enable && (c.Auth.Username == "" || c.Auth.Password == "") {
+		return errors.New("auth.username and auth.password must be set when auth.enable is true")
+	}
+	switch c.Upload.Tool {
+	case "rclone", "aliyunpan":
+	default:
+		return fmt.Errorf("unsupported upload.tool: %q", c.Upload.Tool)
+	}
+	if c.FFmpeg.CommandTemplateFile == "" {
+		return errors.New("ffmpeg.command-template-file must not be empty")
+	}
+	if c.SevenZip.EnableEncryptFilename && c.SevenZip.Password == "" {
+		return errors.New("7z.password must be set when 7z.enable-encrypt-filename is true")
+	}
+	if c.SevenZip.VolumeSize < 0 {
+		return fmt.Errorf("7z.volume-size must be >= 0, got %d", c.SevenZip.VolumeSize)
+	}
+	return nil
+}
+
+func resolvePath(baseDir, p string) string {
+	if p == "" {
+		return p
+	}
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Join(baseDir, p)
+}
