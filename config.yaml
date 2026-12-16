@@ -1,57 +1,86 @@
 host: 0.0.0.0
-port: 8911
+port: 8611
 
-# 访问 webui 验证
+# 配置项命名约定：
+# enable-* 前缀默认禁用（false），需要显式启用（true）
+# disable-* 前缀默认启用（false），需要显式禁用（true）
+
+# 启用 HTTP Basic Auth 保护 WebUI / API / WebSocket
+# 默认禁用（false），需要显式启用（true）
 auth:
-    enable: false # 默认值为 false
-    username:
-    password:
+  enable: false
+  username:
+  password:
 
-# 工作目录，存放临时生成的文件
+# 工作目录：存放 SQLite 数据库（transcoder.db）和上传临时文件（tmp/）
 workspace: ./workspace
 
+# 最大并行 File Job 数量（不是 Task 数量）
 max-job: 1
-# true job 出错立，刻停止
-# false job 出错，继续执行后续任务
-# 默认为 false
-disable-skip-erro-job: false
-# 自动隐藏已经转码成功的任务，默认值 false
+
+# 单个 File Job 出错时是否停止整个批次
+# 默认启用（false），即 job 出错会跳过错误继续执行后续任务
+# 需要显式禁用（true）才会在 job 出错时立刻停止
+disable-skip-error-job: false
+
+# 转码成功后自动隐藏（移除）已完成任务
+# 默认启用（false），需要显式禁用（true）才会保留已完成任务直到手动 Clear
 disable-auto-hide-completed-tasks: false
 
-# 转码完成后，上传到指定的云端
+# 转码成功后上传到云端
 upload:
-    enable: false
-    tool: rclone
-    enable-encrypt-upload: false # 使用 7z 归档压缩加密后上传
-    # 上传成功后，删除原始文件
-    enable-delete-original-file: false
-    # 上传成功后，删除转码文件
-    disable-delete-transcoded-file: false
+  # 默认禁用（false），需要显式启用（true）
+  enable: false
+  # 上传工具：rclone | aliyunpan
+  tool: rclone
+  # 上传前先使用 7z 归档加密
+  # 默认禁用（false），需要显式启用（true）
+  enable-encrypt-upload: false
+  # 上传成功后删除原始文件
+  # 默认禁用（false），需要显式启用（true）
+  enable-delete-original-file: false
+  # 上传成功后保留转码文件
+  # 默认启用（false），即上传成功后自动删除转码文件
+  # 需要显式禁用（true）才会保留转码文件
+  disable-delete-transcoded-file: false
 
 ffmpeg:
-  # ffmpeg 的 bin 目录，不写或留空使用环境变量中存在的命令
-  # 包含 ffmpeg ffmproe
+  # ffmpeg/ffprobe 所在目录；留空则使用环境变量 PATH 中的命令
   install-path: ''
-  command-template-file: './tmpl.yaml' 
+  # 命令模板文件路径（相对路径以本配置文件所在目录为基准）
+  command-template-file: './tmpl.yaml'
 
 rclone:
+  # rclone 远端目录，例如 onedrive:/temp
   remote-dir: onedrive:/temp
 
-# 暂不实现
 # https://github.com/tickstep/aliyunpan
 aliyunpan:
+  # aliyunpan 已登录账号的 UID
+  uid: 'xxxxxxxxxxxxxxxxxxxxx'
+  # 目标网盘 ID（备份盘 / 资源库）
+  drive-id: 'xxxx'
+  # 上传到网盘的目标目录
+  remote-dir: '/temp'
 
 7z:
-  password: '123456' # 密码
-  volume-size: 4000 # 分卷大小，单位 mb
-  # 压缩文件使用随机名字，24位小写字母和数字的组合。默认值 false
+  # 归档密码
+  password: 'xxxxxxx'
+  # 分卷大小，单位 MB；0 表示不分卷
+  volume-size: 4000
+  # 使用随机生成的归档名（24 位小写字母和数字）
+  # 默认禁用（false），需要显式启用（true）
   enable-random-name: false
-  # 加密文件名 默认值 false
+  # 加密归档内的文件名
+  # 默认禁用（false），需要显式启用（true）
   enable-encrypt-filename: false
-  # 只进行打包，不压缩；设为 true 则使用 7z 默认压缩等级。默认值 false
+  # 只进行打包，不压缩（-mx0）
+  # 默认启用（false），即只打包不压缩
+  # 需要显式禁用（true）才会使用 7z 默认压缩等级
   disable-only-archive: false
-  # 生成转码文件的 sha256 校验文件并一起打包。默认值 false
+  # 生成转码文件的 sha256 校验文件，并和转码文件一起打包
+  # 默认禁用（false），需要显式启用（true）
   enable-generate-checksum-file: false
 
-# 暂不实现
+# 暂不实现（预留通知扩展点）
 notify:

@@ -55,7 +55,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `auth.enable` | When true, HTTP Basic Auth protects the UI, API and WebSocket. The browser shows its native login dialog (no custom login page). `username` and `password` must be set. |
 | `workspace` | Working directory for SQLite (`transcoder.db`) and temporary upload files (`tmp/`). |
 | `max-job` | Maximum number of concurrently running File Jobs (not Tasks). |
-| `disable-skip-erro-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
+| `disable-skip-error-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
 | `disable-auto-hide-completed-tasks` | `false` (default): successfully completed tasks are hidden/removed automatically. `true`: keep them until Clear. |
 | `upload.enable` | Globally enables upload; hides the upload checkbox in the UI when false. |
 | `upload.tool` | `rclone` (implemented) or `aliyunpan` (reserved stub). |
@@ -122,7 +122,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 ## Development
 
 ```bash
-# Frontend dev server (proxies /api to 127.0.0.1:8911)
+# Frontend dev server (proxies /api to 127.0.0.1:8611)
 cd web && pnpm dev
 
 # Backend

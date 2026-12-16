@@ -22,7 +22,7 @@ type Config struct {
 
 	// DisableSkipErrorJob: true stops the whole batch on the first failed File Job,
 	// false (default) continues with the remaining jobs.
-	DisableSkipErrorJob bool `yaml:"disable-skip-erro-job"`
+	DisableSkipErrorJob bool `yaml:"disable-skip-error-job"`
 
 	// DisableAutoHideCompletedTasks: false (default) hides completed tasks automatically.
 	DisableAutoHideCompletedTasks bool `yaml:"disable-auto-hide-completed-tasks"`
@@ -76,7 +76,7 @@ type SevenZipConfig struct {
 func defaults() Config {
 	return Config{
 		Host:      "0.0.0.0",
-		Port:      8911,
+		Port:      8611,
 		Workspace: "./workspace",
 		MaxJob:    1,
 		Upload: UploadConfig{
