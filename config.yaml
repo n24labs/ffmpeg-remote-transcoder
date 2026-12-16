@@ -51,3 +51,6 @@ aliyunpan:
   # 只进行打包，不压缩，默认值 false
   disable-only-archive: false 
   enable-generate-checksum-file: false # 默认值 false
+
+# 暂不实现
+notify:
