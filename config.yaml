@@ -15,6 +15,10 @@ auth:
 # 工作目录：存放 SQLite 数据库（transcoder.db）和上传临时文件（tmp/）
 workspace: ./workspace
 
+# 新建任务时文件/目录选择器的初始路径（绝对路径；相对路径以配置文件所在目录为基准）
+# 留空则从文件系统根目录开始
+initial-select-path: ''
+
 # 最大并行 File Job 数量（不是 Task 数量）
 max-job: 1
 

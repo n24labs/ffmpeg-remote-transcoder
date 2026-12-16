@@ -54,6 +54,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `host`, `port` | HTTP listen address. |
 | `auth.enable` | When true, HTTP Basic Auth protects the UI, API and WebSocket. The browser shows its native login dialog (no custom login page). `username` and `password` must be set. |
 | `workspace` | Working directory for SQLite (`transcoder.db`) and temporary upload files (`tmp/`). |
+| `initial-select-path` | Optional initial directory for the server-side file/folder browser (absolute path; relative paths resolve against the config file directory). Empty starts from the filesystem roots. |
 | `max-job` | Maximum number of concurrently running File Jobs (not Tasks). |
 | `disable-skip-error-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
 | `disable-auto-hide-completed-tasks` | `false` (default): successfully completed tasks are hidden/removed automatically. `true`: keep them until Clear. |

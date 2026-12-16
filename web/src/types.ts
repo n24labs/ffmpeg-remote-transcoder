@@ -8,6 +8,7 @@ export type TemplateInfo = {
 export type Meta = {
   templates: TemplateInfo[]
   uploadEnabled: boolean
+  initialSelectPath: string
 }
 
 export type JobStatus = 'queued' | 'transcoding' | 'uploading' | 'completed' | 'failed'

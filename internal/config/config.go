@@ -18,6 +18,10 @@ type Config struct {
 	// Workspace holds temporary files and the SQLite database.
 	Workspace string `yaml:"workspace"`
 
+	// InitialSelectPath is the starting directory for the server-side file/folder
+	// browser. Empty means starting from the filesystem roots.
+	InitialSelectPath string `yaml:"initial-select-path"`
+
 	// MaxJob is the maximum number of concurrently running File Jobs.
 	MaxJob int `yaml:"max-job"`
 
@@ -116,6 +120,7 @@ func Load(path string) (*Config, error) {
 
 	cfg.BaseDir = filepath.Dir(absPath)
 	cfg.Workspace = resolvePath(cfg.BaseDir, cfg.Workspace)
+	cfg.InitialSelectPath = resolvePath(cfg.BaseDir, cfg.InitialSelectPath)
 	cfg.FFmpeg.CommandTemplateFile = resolvePath(cfg.BaseDir, cfg.FFmpeg.CommandTemplateFile)
 
 	if err := cfg.validate(); err != nil {
@@ -162,6 +167,12 @@ func (c *Config) validate() error {
 	}
 	if c.SevenZip.VolumeSize < 0 {
 		return fmt.Errorf("7z.volume-size must be >= 0, got %d", c.SevenZip.VolumeSize)
+	}
+	if c.InitialSelectPath != "" {
+		info, err := os.Stat(c.InitialSelectPath)
+		if err != nil || !info.IsDir() {
+			return fmt.Errorf("initial-select-path must be an existing directory: %s", c.InitialSelectPath)
+		}
 	}
 	return nil
 }

@@ -335,7 +335,7 @@ export function CreateTaskDialog({ open, onOpenChange, meta, onCreate }: Props) 
             <div className="mt-4">
               <FileBrowser
                 mode={selected.type === 'folder' ? 'folder' : 'file'}
-                initialPath={inputPath}
+                initialPath={inputPath || meta?.initialSelectPath || ''}
                 suffixes={selected.inputSuffixFilter}
                 onCancel={() => setView('form')}
                 onSelect={(path) => {
@@ -349,7 +349,7 @@ export function CreateTaskDialog({ open, onOpenChange, meta, onCreate }: Props) 
             <div className="mt-4">
               <FileBrowser
                 mode="folder"
-                initialPath={outputDir || inputPath}
+                initialPath={outputDir || inputPath || meta?.initialSelectPath || ''}
                 suffixes={[]}
                 onCancel={() => setView('form')}
                 onSelect={(path) => {
