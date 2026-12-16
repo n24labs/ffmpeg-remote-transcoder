@@ -15,6 +15,8 @@ max-job: 1
 # false job 出错，继续执行后续任务
 # 默认为 false
 disable-skip-erro-job: false
+# 自动隐藏已经转码成功的任务，默认值 false
+disable-auto-hide-completed-tasks: false
 
 # 转码完成后，上传到指定的云端
 upload:
