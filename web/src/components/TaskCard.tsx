@@ -58,7 +58,7 @@ function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
             <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
               Transcode
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full max-w-sm items-center gap-2">
               <ProgressBar
                 value={job.progress}
                 color={job.status === 'failed' ? 'red' : job.status === 'uploading' ? 'sky' : 'emerald'}
@@ -84,7 +84,7 @@ function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
               <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                 Upload
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full max-w-sm items-center gap-2">
                 <ProgressBar value={uploadValue} color={uploadColor} className="flex-1" />
                 <span className="w-16 text-right font-mono text-xs text-zinc-400">
                   {job.uploadProgress == null ? 'Pending' : formatPercent(job.uploadProgress)}
