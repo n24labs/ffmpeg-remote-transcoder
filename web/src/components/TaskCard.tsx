@@ -53,31 +53,38 @@ function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
       {job.status === 'queued' ? (
         <div className="mt-2 text-xs text-zinc-500">Waiting in queue</div>
       ) : (
-        <div className="mt-2 space-y-1.5">
-          <div className="flex items-center gap-2">
-            <ProgressBar
-              value={job.progress}
-              color={job.status === 'failed' ? 'red' : job.status === 'uploading' ? 'sky' : 'emerald'}
-              className="flex-1"
-            />
-            <span className="w-16 text-right font-mono text-xs text-zinc-400">
-              {formatPercent(job.progress)}
-            </span>
-          </div>
-          <div className="font-mono text-[11px] leading-relaxed text-zinc-400">
-            <span>Progress: {formatPercent(job.progress)}</span>
-            <span className="mx-1.5 text-zinc-600">|</span>
-            <span>Speed: {formatSpeed(job.speed)}</span>
-            <span className="mx-1.5 text-zinc-600">|</span>
-            <span>Elapsed: {formatTime(job.elapsed)}</span>
-            <span className="mx-1.5 text-zinc-600">|</span>
-            <span>ETA: {formatTime(job.eta)}</span>
+        <div className="mt-2.5 space-y-3">
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              Transcode
+            </div>
+            <div className="flex items-center gap-2">
+              <ProgressBar
+                value={job.progress}
+                color={job.status === 'failed' ? 'red' : job.status === 'uploading' ? 'sky' : 'emerald'}
+                className="flex-1"
+              />
+              <span className="w-16 text-right font-mono text-xs text-zinc-400">
+                {formatPercent(job.progress)}
+              </span>
+            </div>
+            <div className="font-mono text-[11px] leading-relaxed text-zinc-400">
+              <span>Progress: {formatPercent(job.progress)}</span>
+              <span className="mx-1.5 text-zinc-600">|</span>
+              <span>Speed: {formatSpeed(job.speed)}</span>
+              <span className="mx-1.5 text-zinc-600">|</span>
+              <span>Elapsed: {formatTime(job.elapsed)}</span>
+              <span className="mx-1.5 text-zinc-600">|</span>
+              <span>ETA: {formatTime(job.eta)}</span>
+            </div>
           </div>
 
           {upload && (
-            <div className="space-y-1 pt-0.5">
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                Upload
+              </div>
               <div className="flex items-center gap-2">
-                <span className="w-14 shrink-0 text-[11px] text-zinc-500">Upload</span>
                 <ProgressBar value={uploadValue} color={uploadColor} className="flex-1" />
                 <span className="w-16 text-right font-mono text-xs text-zinc-400">
                   {job.uploadProgress == null ? 'Pending' : formatPercent(job.uploadProgress)}
@@ -131,7 +138,7 @@ export function TaskCard({ task }: { task: Task }) {
           color={task.status === 'failed' ? 'red' : task.status === 'completed' ? 'emerald' : 'sky'}
           className="flex-1"
         />
-        <span className="w-16 text-right font-mono text-[11px] text-zinc-500">
+        <span className="w-16 text-right font-mono text-[11px] text-zinc-400">
           {task.status === 'completed' ? '100.00%' : formatPercent(avgProgress)}
         </span>
       </div>
