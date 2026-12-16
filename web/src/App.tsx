@@ -80,7 +80,6 @@ function QueueItem({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Badge color="zinc">Queued</Badge>
           {!confirming && (
             <button
               type="button"
