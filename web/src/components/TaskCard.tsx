@@ -290,7 +290,7 @@ export function TaskCard({ task }: { task: Task }) {
           className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-950/40 px-2.5 py-1.5 text-left text-[11px] text-zinc-400 transition-colors hover:border-zinc-600 hover:bg-zinc-800/60"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <span className="font-semibold uppercase tracking-wider text-zinc-300">File Jobs</span>
+            <span className="font-semibold uppercase tracking-wider text-zinc-300">Jobs</span>
             <span className="rounded bg-zinc-800/80 px-1.5 py-0.5 font-mono text-xs font-semibold leading-none text-zinc-100">
               {completedCount}/{task.fileJobs.length}
             </span>
