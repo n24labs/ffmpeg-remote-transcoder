@@ -107,6 +107,23 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   )
 }
 
+function FilePathRow({ label, value, copyLabel }: { label: string; value: string; copyLabel: string }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="w-[78px] shrink-0 font-sans text-xs font-medium leading-relaxed text-zinc-400">
+        {label}
+      </span>
+      <span
+        className="min-w-0 flex-1 break-all font-mono text-xs leading-relaxed text-zinc-100"
+        title={value}
+      >
+        {value}
+      </span>
+      <CopyButton value={value} label={copyLabel} />
+    </div>
+  )
+}
+
 function TaskMeta({ task }: { task: Task }) {
   const outputPath =
     task.templateType === 'file'
@@ -138,20 +155,23 @@ function TaskMeta({ task }: { task: Task }) {
   )
 }
 
-function JobRow({ job, upload }: { job: FileJob; upload: boolean }) {
+function JobRow({ job, upload, folderMode }: { job: FileJob; upload: boolean; folderMode: boolean }) {
   const uploadValue = job.uploadProgress ?? 0
   const uploadColor = job.status === 'failed' ? 'red' : job.status === 'uploading' ? 'sky' : 'emerald'
 
   return (
     <div className="rounded-md border border-zinc-800/80 bg-zinc-950/50 px-3 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-zinc-100" title={job.inputPath}>
             {basename(job.inputPath)}
           </div>
-          <div className="truncate text-[11px] text-zinc-500" title={job.inputPath}>
-            {job.inputPath}
-          </div>
+          {folderMode && (
+            <div className="mt-2.5 space-y-1.5 rounded-md border border-zinc-800/70 bg-zinc-900/40 px-2.5 py-2">
+              <FilePathRow label="Input File:" value={job.inputPath} copyLabel="input file" />
+              <FilePathRow label="Output File:" value={job.outputPath} copyLabel="output file" />
+            </div>
+          )}
         </div>
         <Badge color={jobStatusColor[job.status]}>{jobStatusLabel[job.status]}</Badge>
       </div>
@@ -292,7 +312,12 @@ export function TaskCard({ task }: { task: Task }) {
           <div className="mt-2 space-y-2">
             <TaskMeta task={task} />
             {task.fileJobs.map((job) => (
-              <JobRow key={job.id} job={job} upload={task.upload} />
+              <JobRow
+                key={job.id}
+                job={job}
+                upload={task.upload}
+                folderMode={task.templateType === 'folder'}
+              />
             ))}
           </div>
         )}
