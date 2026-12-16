@@ -7,11 +7,11 @@ A self-hosted, single-binary web transcoder driven entirely by `config.yaml` and
 - Template-driven ffmpeg commands; no transcode parameters in the GUI
 - Per File Job live progress, speed, elapsed time, ETA and upload progress
 - Optional rclone upload with 7z encryption / volume split / sha256 checksum
-- Extension points reserved for `aliyunpan` upload and notifications
+- Optional rclone or aliyunpan upload pipeline; notification extension point reserved
 
 ## Build
 
-Requirements: Go 1.27+, Node.js 22+ and pnpm (`corepack enable pnpm`), `ffmpeg`/`ffprobe` in `PATH` (or `ffmpeg.install-path` in config).
+Requirements: Go 1.27+, Node.js 22+ and pnpm (`corepack enable pnpm`), `ffmpeg`/`ffprobe` in `PATH` (or `ffmpeg.install-path` in config), plus `7z` for encrypted uploads and the selected uploader (`rclone` or `aliyunpan`) in `PATH`.
 
 ```bash
 # Build frontend + binary into ./bin/transcoder
@@ -58,20 +58,23 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `disable-skip-error-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
 | `disable-auto-hide-completed-tasks` | `false` (default): successfully completed tasks are hidden/removed automatically. `true`: keep them until Clear. |
 | `upload.enable` | Globally enables upload; hides the upload checkbox in the UI when false. |
-| `upload.tool` | `rclone` (implemented) or `aliyunpan` (reserved stub). |
+| `upload.tool` | `rclone` or `aliyunpan`. |
 | `upload.enable-encrypt-upload` | Pack each transcoded file into a 7z archive before upload. |
 | `upload.enable-delete-original-file` | Delete the original input file after a successful upload. |
 | `upload.disable-delete-transcoded-file` | Default `false` means the transcoded file is deleted after a successful upload; set `true` to keep it. |
 | `ffmpeg.install-path` | Directory containing `ffmpeg`/`ffprobe`; empty uses `PATH`. |
 | `ffmpeg.command-template-file` | Path to the template file. |
-| `rclone.remote-dir` | Upload destination, e.g. `onedrive:/temp`. |
+| `rclone.remote-dir` | rclone upload destination, e.g. `onedrive:/temp`. |
+| `aliyunpan.uid` | UID of the logged-in aliyunpan CLI account to use. |
+| `aliyunpan.drive-id` | Target aliyunpan drive ID (backup drive / resource drive). |
+| `aliyunpan.remote-dir` | aliyunpan upload directory, e.g. `/temp`. |
 | `7z.password` | Archive password. |
 | `7z.volume-size` | Split volume size in MB (`-v<size>m`). |
 | `7z.enable-random-name` | Use a random 24-char lowercase alphanumeric archive name. |
 | `7z.enable-encrypt-filename` | Encrypt archive file names (`-mhe=on`). |
 | `7z.disable-only-archive` | Default `false` archives without compression (`-mx0`); `true` uses 7z default compression level. |
 | `7z.enable-generate-checksum-file` | Generate a sha256 checksum file of the transcoded file and pack it inside the archive. |
-| `aliyunpan`, `notify` | Reserved sections; parsed but not implemented yet. |
+| `notify` | Reserved section; parsed but not implemented yet. |
 
 ## Templates (`tmpl.yaml`)
 
@@ -112,11 +115,11 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 1. Transcode succeeds; if upload is enabled for the task, the File Job enters the uploading phase.
 2. When `upload.enable-encrypt-upload` is true, one 7z archive is created per transcoded file containing only that file (and its `<file>.sha256` checksum file when `7z.enable-generate-checksum-file` is true). Archive name is `<transcoded filename>.7z` (volumes `.7z.001`, `.7z.002`, ...) or a random 24-char name when `7z.enable-random-name` is set. Archives are staged in `workspace/tmp` and removed after upload/cancel.
 3. `rclone copy`/`copyto` uploads to `rclone.remote-dir`; progress is parsed from rclone JSON stats.
-4. On success, the original/transcoded files are deleted according to `upload.enable-delete-original-file` and `upload.disable-delete-transcoded-file`.
+4. With `upload.tool: aliyunpan`, the app first checks the active CLI account (via `aliyunpan who`) and switches to `aliyunpan.uid` with `aliyunpan su <uid>` if needed, then runs `aliyunpan upload -p 1 -retry 3 -ow -driveId <drive-id> <file...> <remote-dir>`. Archive volumes are passed as individual files so they land directly in the remote directory (uploading a directory would create an extra nested folder). Progress is parsed from the CLI's carriage-return progress lines; success/failure is determined from the CLI output because the CLI exits 0 even when uploads fail. The account must be logged in beforehand with `aliyunpan login`.
+5. On success, the original/transcoded files are deleted according to `upload.enable-delete-original-file` and `upload.disable-delete-transcoded-file`.
 
 ## Extension points
 
-- **aliyunpan**: `internal/upload/aliyunpan.go` implements the `Uploader` interface as a stub returning `not implemented yet`; `upload.New` already routes `upload.tool: aliyunpan` to it, and the `aliyunpan` config section is reserved.
 - **notify**: `internal/notify` defines the `Notifier` interface with per-task (`NotifyTask`) and batch summary (`NotifyBatch`) hooks. The engine already calls both; the default `Noop` notifier can be replaced in `notify.New` once a notification backend is implemented.
 
 ## Development

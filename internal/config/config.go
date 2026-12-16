@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -27,14 +28,14 @@ type Config struct {
 	// DisableAutoHideCompletedTasks: false (default) hides completed tasks automatically.
 	DisableAutoHideCompletedTasks bool `yaml:"disable-auto-hide-completed-tasks"`
 
-	Upload   UploadConfig   `yaml:"upload"`
-	FFmpeg   FFmpegConfig   `yaml:"ffmpeg"`
-	Rclone   RcloneConfig   `yaml:"rclone"`
-	SevenZip SevenZipConfig `yaml:"7z"`
+	Upload    UploadConfig    `yaml:"upload"`
+	FFmpeg    FFmpegConfig    `yaml:"ffmpeg"`
+	Rclone    RcloneConfig    `yaml:"rclone"`
+	Aliyunpan AliyunpanConfig `yaml:"aliyunpan"`
+	SevenZip  SevenZipConfig  `yaml:"7z"`
 
-	// Reserved extension points. They are parsed but not implemented yet.
-	Aliyunpan any `yaml:"aliyunpan"`
-	Notify    any `yaml:"notify"`
+	// Notify is a reserved extension point, parsed but not implemented yet.
+	Notify any `yaml:"notify"`
 
 	// BaseDir is the directory containing the config file. Relative paths in the
 	// config are resolved against it.
@@ -61,6 +62,12 @@ type FFmpegConfig struct {
 }
 
 type RcloneConfig struct {
+	RemoteDir string `yaml:"remote-dir"`
+}
+
+type AliyunpanConfig struct {
+	UID       string `yaml:"uid"`
+	DriveID   string `yaml:"drive-id"`
 	RemoteDir string `yaml:"remote-dir"`
 }
 
@@ -131,7 +138,19 @@ func (c *Config) validate() error {
 		return errors.New("auth.username and auth.password must be set when auth.enable is true")
 	}
 	switch c.Upload.Tool {
-	case "rclone", "aliyunpan":
+	case "rclone":
+	case "aliyunpan":
+		if c.Upload.Enable {
+			if strings.TrimSpace(c.Aliyunpan.UID) == "" {
+				return errors.New("aliyunpan.uid must be set when upload.enable is true and upload.tool is aliyunpan")
+			}
+			if strings.TrimSpace(c.Aliyunpan.DriveID) == "" {
+				return errors.New("aliyunpan.drive-id must be set when upload.enable is true and upload.tool is aliyunpan")
+			}
+			if strings.TrimSpace(c.Aliyunpan.RemoteDir) == "" {
+				return errors.New("aliyunpan.remote-dir must be set when upload.enable is true and upload.tool is aliyunpan")
+			}
+		}
 	default:
 		return fmt.Errorf("unsupported upload.tool: %q", c.Upload.Tool)
 	}

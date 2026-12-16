@@ -34,10 +34,7 @@ type rcloneLogLine struct {
 }
 
 func (r *Rclone) Upload(ctx context.Context, req Request, onProgress func(Progress)) error {
-	remoteDir := req.RemoteDir
-	if remoteDir == "" {
-		remoteDir = r.RemoteDir
-	}
+	remoteDir := r.RemoteDir
 
 	args := []string{"--use-json-log", "--log-level", "INFO", "--stats", "500ms", "--stats-one-line"}
 	if req.IsDir {

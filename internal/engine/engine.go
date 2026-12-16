@@ -582,9 +582,8 @@ func (e *Engine) runJob(ctx context.Context, taskID, jobID string, tmpl *templat
 		}
 
 		uploadErr := e.uploader.Upload(ctx, upload.Request{
-			RemoteDir: e.cfg.Rclone.RemoteDir,
-			Source:    source,
-			IsDir:     isDir,
+			Source: source,
+			IsDir:  isDir,
 		}, func(p upload.Progress) {
 			e.updateUploadProgress(taskID, jobID, p.Percent)
 		})
