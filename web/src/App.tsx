@@ -79,26 +79,37 @@ function QueueItem({
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Badge color="zinc">Queued</Badge>
           {!confirming && (
             <button
               type="button"
               title="Remove from queue"
               aria-label="Remove from queue"
-              className="ml-0.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded text-sm leading-none text-zinc-500 transition-colors hover:bg-red-950/60 hover:text-red-300"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] font-semibold text-red-300 transition-colors hover:border-red-400/70 hover:bg-red-500/20 hover:text-red-200"
               onClick={() => setConfirming(true)}
             >
-              ×
+              Cancel
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className="h-3 w-3"
+              >
+                <path d="M4 4l8 8M12 4l-8 8" strokeLinecap="round" />
+              </svg>
             </button>
           )}
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <Badge color="zinc">{task.template}</Badge>
-        <Badge color={task.templateType === 'folder' ? 'violet' : 'sky'}>{task.templateType}</Badge>
+        <Badge color={task.templateType === 'folder' ? 'violet' : 'sky'}>
+          {task.templateType.toUpperCase()}
+        </Badge>
         <Badge color="zinc">
-          {task.fileJobs.length} {task.fileJobs.length === 1 ? 'file' : 'files'}
+          {task.fileJobs.length} {task.fileJobs.length === 1 ? 'Job' : 'Jobs'}
         </Badge>
         {task.upload && <Badge color="amber">Upload</Badge>}
       </div>

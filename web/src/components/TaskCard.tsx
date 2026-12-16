@@ -133,7 +133,7 @@ export function TaskCard({ task }: { task: Task }) {
             </span>
             <Badge color="zinc">{task.template}</Badge>
             <Badge color={task.templateType === 'folder' ? 'violet' : 'sky'}>
-              {task.templateType}
+              {task.templateType.toUpperCase()}
             </Badge>
             {task.upload && <Badge color="amber">Upload</Badge>}
           </div>
