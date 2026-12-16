@@ -10,7 +10,7 @@ auth:
 # 工作目录，存放临时生成的文件
 workspace: ./workspace
 
-max-task: 1
+max-job: 1
 # true 任务出错立，刻停止
 # false 任务出错，继续执行后续任务
 # 默认为 false
