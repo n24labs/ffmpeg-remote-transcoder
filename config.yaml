@@ -3,8 +3,8 @@ host: 0.0.0.0
 port: 8611
 
 # 配置项命名约定：
-# enable-* 前缀默认禁用（false），需要显式启用（true）
-# disable-* 前缀默认启用（false），需要显式禁用（true）
+# enable-* 前缀表示需要显式启用（true），默认禁用（false）
+# disable-* 前缀表示需要显式禁用（true），默认启用（false）
 
 # optional
 # 启用 HTTP Basic Auth 保护 WebUI / API / WebSocket
