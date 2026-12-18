@@ -82,16 +82,15 @@ function QueueItem({
               type="button"
               title="Remove from queue"
               aria-label="Remove from queue"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] font-semibold text-red-300 transition-colors hover:border-red-400/70 hover:bg-red-500/20 hover:text-red-200"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-red-500/40 bg-red-500/10 text-red-300 transition-colors hover:border-red-400/70 hover:bg-red-500/20 hover:text-red-200"
               onClick={() => setConfirming(true)}
             >
-              Cancel
               <svg
                 viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
-                className="h-3 w-3"
+                className="h-3.5 w-3.5"
               >
                 <path d="M4 4l8 8M12 4l-8 8" strokeLinecap="round" />
               </svg>
