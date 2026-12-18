@@ -1,0 +1,140 @@
+# ffmpeg-remote-transcoder
+
+A self-hosted, single-binary web transcoder driven entirely by `config.yaml` and a template file.
+
+- Go backend (REST + WebSocket + SQLite) with an embedded Vite + React + Base UI + Tailwind frontend
+- Dark-only, minimal, English UI
+- Template-driven ffmpeg commands; no transcode parameters in the GUI
+- Per File Job live progress, speed, elapsed time, ETA and upload progress
+- Optional rclone upload with 7z encryption / volume split / sha256 checksum
+- Optional rclone or aliyunpan upload pipeline; notification extension point reserved
+
+## Build
+
+Requirements: Go 1.27+, Node.js 22+ and pnpm (`corepack enable pnpm`), `ffmpeg`/`ffprobe` in `PATH` (or `ffmpeg.install-path` in config), plus `7z` for encrypted uploads and the selected uploader (`rclone` or `aliyunpan`) in `PATH`.
+
+```bash
+# Build frontend + binary into ./bin/transcoder
+make build
+
+# Custom base URL path (default "/")
+make build BASE_URL_PATH=/transcoder/
+
+# Or with the shell script (works on Windows Git Bash as well)
+BASE_URL_PATH=/transcoder/ ./scripts/build.sh
+
+# Cross-compile Windows / Linux / macOS binaries into ./dist
+./scripts/build.sh --all
+```
+
+The equivalent manual build step is:
+
+```bash
+cd web && pnpm install --frozen-lockfile && pnpm run build && cd ..
+go build -ldflags "-X main.baseURLPath=/" -o bin/transcoder .
+```
+
+`base_url_path` is a build-time option injected with `-X main.baseURLPath=...`; it affects the UI assets, REST API and WebSocket path. It defaults to `/`.
+
+## Run
+
+```bash
+transcoder -c config.yaml
+transcoder -h
+```
+
+Relative paths in `config.yaml` (`workspace`, `ffmpeg.command-template-file`) are resolved against the directory containing the config file.
+
+## Configuration (`config.yaml`)
+
+Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means opt-out (default enabled).
+
+| Key | Description |
+|---|---|
+| `host`, `port` | HTTP listen address. |
+| `auth.enable` | When true, HTTP Basic Auth protects the UI, API and WebSocket. The browser shows its native login dialog (no custom login page). `username` and `password` must be set. |
+| `workspace` | Working directory for SQLite (`transcoder.db`) and temporary upload files (`tmp/`). Defaults to `./workspace` (relative to the config file directory) when omitted or empty. |
+| `initial-select-path` | Optional initial directory for the server-side file/folder browser (absolute path; relative paths resolve against the config file directory). Empty starts from the filesystem roots. |
+| `max-job` | Maximum number of concurrently running File Jobs (not Tasks). |
+| `disable-skip-error-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
+| `enable-auto-hide-completed-tasks` | `false` (default): keep completed tasks until Clear. `true`: successfully completed tasks are hidden/removed automatically. |
+| `enable-reset-completed-jobs-on-cancel` | `false` (default): Cancel only resets unfinished jobs (queued / running / failed) and keeps completed ones. `true`: Cancel resets every job including completed ones (deleting their local transcoded outputs) so the task reruns from scratch. |
+| `upload.enable` | Globally enables upload; hides the upload checkbox in the UI when false. |
+| `upload.tool` | `rclone` or `aliyunpan`. |
+| `upload.enable-encrypt-upload` | Pack each transcoded file into a 7z archive before upload. |
+| `upload.enable-delete-original-file` | Delete the original input file after a successful upload. |
+| `upload.disable-delete-transcoded-file` | Default `false` means the transcoded file is deleted after a successful upload; set `true` to keep it. |
+| `ffmpeg.install-path` | Directory containing `ffmpeg`/`ffprobe`; empty uses `PATH`. |
+| `ffmpeg.command-template-file` | Path to the template file. |
+| `rclone.remote-dir` | rclone upload destination, e.g. `onedrive:/temp`. |
+| `aliyunpan.uid` | UID of the logged-in aliyunpan CLI account to use. |
+| `aliyunpan.drive-id` | Target aliyunpan drive ID (backup drive / resource drive). |
+| `aliyunpan.remote-dir` | aliyunpan upload directory, e.g. `/temp`. |
+| `7z.password` | Archive password. |
+| `7z.volume-size` | Split volume size in MB (`-v<size>m`). |
+| `7z.enable-random-name` | Use a random 24-char lowercase alphanumeric archive name. |
+| `7z.enable-encrypt-filename` | Encrypt archive file names (`-mhe=on`). |
+| `7z.disable-only-archive` | Default `false` archives without compression (`-mx0`); `true` uses 7z default compression level. |
+| `7z.enable-generate-checksum-file` | Generate a sha256 checksum file of the transcoded file and pack it inside the archive. |
+| `notify` | Reserved section; parsed but not implemented yet. |
+
+## Templates (`tmpl.yaml`)
+
+```yaml
+- name: my-template
+  type: folder            # folder | file
+  input-file-suffix-filter: ['.mp4', '.mov', '.avi']   # folder mode only
+  outfile-file-suffix: -4k.mp4                          # .mp4 .mkv .webm .mov
+  command-template:
+    - 'ffmpeg -y'
+    - '${INPUTFILE}'
+    - '-map 0:v:0'
+    - '-map 0:a'
+    - '-c:v hevc_videotoolbox'
+    - '-c:a copy'
+    - '${OUTFILE}'
+```
+
+- Each line is a human-readable command fragment; quotes are honored and lines are tokenized into argv.
+- `${INPUTFILE}` on its own line is expanded to `-i <input>`; writing `-i ${INPUTFILE}` explicitly is also supported and is not duplicated.
+- `${OUTFILE}` is replaced with the output path. `-progress pipe:1 -nostats -stats_period 0.5` is injected before `${OUTFILE}` automatically (unless the template already contains `-progress`).
+- The first token must be `ffmpeg`; it is resolved to `ffmpeg.install-path` when configured.
+- Output name = input stem + `outfile-file-suffix`, written to the chosen output directory.
+- Folder templates are non-recursive, match suffixes case-insensitively, ignore subdirectories and files that already end with the output suffix.
+
+## Behaviour
+
+- **Task**: a created job with input path, output directory, template and upload flag. Folder tasks expand into multiple File Jobs at creation.
+- **Queue / Active Tasks**: two GUI regions. `New Task` opens the Create Task panel (template select, server-side file/folder browser, output directory, upload checkbox if enabled). Queued tasks can be reordered by drag and drop, and removed from the queue with the × button (with inline confirmation).
+- **Start**: processes queued tasks until the queue is empty; new tasks can be added while running.
+- **Cancel**: stops all currently running File Jobs (transcoding or uploading), deletes their partial/output files and temporary archives, and puts unfinished tasks back into the queue. Already completed File Jobs/Tasks are not revoked.
+- **Clear**: removes completed and failed tasks from the Active Tasks area.
+- **Errors**: output conflicts (existing output file) and ffmpeg/probe/upload errors are shown on the task and File Job.
+- **Persistence**: tasks and File Jobs are stored in SQLite; interrupted jobs are reset to queued on restart.
+
+## Upload pipeline
+
+1. Transcode succeeds; if upload is enabled for the task, the File Job enters the uploading phase.
+2. When `upload.enable-encrypt-upload` is true, one 7z archive is created per transcoded file containing only that file (and its `<file>.sha256` checksum file when `7z.enable-generate-checksum-file` is true). Archive name is `<transcoded filename>.7z` (volumes `.7z.001`, `.7z.002`, ...) or a random 24-char name when `7z.enable-random-name` is set. Archives are staged in `workspace/tmp` and removed after upload/cancel.
+3. `rclone copy`/`copyto` uploads to `rclone.remote-dir`; progress is parsed from rclone JSON stats.
+4. With `upload.tool: aliyunpan`, the app first checks the active CLI account (via `aliyunpan who`) and switches to `aliyunpan.uid` with `aliyunpan su <uid>` if needed, then runs `aliyunpan upload -p 1 -retry 3 -ow -driveId <drive-id> <file...> <remote-dir>`. Archive volumes are passed as individual files so they land directly in the remote directory (uploading a directory would create an extra nested folder). Progress is parsed from the CLI's carriage-return progress lines; success/failure is determined from the CLI output because the CLI exits 0 even when uploads fail. The account must be logged in beforehand with `aliyunpan login`.
+5. On success, the original/transcoded files are deleted according to `upload.enable-delete-original-file` and `upload.disable-delete-transcoded-file`.
+
+## Extension points
+
+- **notify**: `internal/notify` defines the `Notifier` interface with per-task (`NotifyTask`) and batch summary (`NotifyBatch`) hooks. The engine already calls both; the default `Noop` notifier can be replaced in `notify.New` once a notification backend is implemented.
+
+## Development
+
+```bash
+# Frontend dev server (proxies /api to 127.0.0.1:8611)
+cd web && pnpm dev
+
+# Backend
+go run . -c config.yaml
+
+# Tests
+go test ./...
+```
+
+The `testing/` directory in the workspace contains synthetic test data and Windows-friendly `tmpl.test.yaml` / test configs used during development.
