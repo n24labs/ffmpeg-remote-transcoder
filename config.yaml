@@ -1,3 +1,4 @@
+# required
 host: 0.0.0.0
 port: 8611
 
@@ -5,6 +6,7 @@ port: 8611
 # enable-* 前缀默认禁用（false），需要显式启用（true）
 # disable-* 前缀默认启用（false），需要显式禁用（true）
 
+# optional
 # 启用 HTTP Basic Auth 保护 WebUI / API / WebSocket
 # 默认禁用（false），需要显式启用（true）
 auth:
@@ -12,31 +14,39 @@ auth:
   username:
   password:
 
+# optional
 # 工作目录：存放 SQLite 数据库（transcoder.db）和上传临时文件（tmp/）
+# 留空或省略时默认为 ./workspace（相对本配置文件所在目录）
 workspace: ./workspace
 
+# optional
 # 新建任务时文件/目录选择器的初始路径（绝对路径；相对路径以配置文件所在目录为基准）
-# 留空则从文件系统根目录开始
+# 留空或省略则从文件系统根目录开始
 initial-select-path: ''
 
+# optional
 # 最大并行 File Job 数量（不是 Task 数量）
 max-job: 1
 
+# optional
 # 单个 File Job 出错时是否停止整个批次
 # 默认启用（false），即 job 出错会跳过错误继续执行后续任务
 # 需要显式禁用（true）才会在 job 出错时立刻停止
 disable-skip-error-job: false
 
+# optional
 # 转码成功后自动隐藏（移除）已完成任务
 # 默认禁用（false），需要显式启用（true）才会自动隐藏；false 时保留已完成任务直到手动 Clear
 enable-auto-hide-completed-tasks: false
 
+# optional
 # 取消任务时是否也重置已完成的 Job
 # 默认禁用（false），取消只重置未开始、进行中和失败的 Job，已完成的 Job 保留
 # 设为 true 后，取消会把所有 Job（含已完成）重置为 queued，任务从头重跑
 # 注意：重置已完成的 Job 时会删除其本地转码输出文件
 enable-reset-completed-jobs-on-cancel: false
 
+# optional
 # 转码成功后上传到云端
 upload:
   # 默认禁用（false），需要显式启用（true）
@@ -54,16 +64,19 @@ upload:
   # 需要显式禁用（true）才会保留转码文件
   disable-delete-transcoded-file: false
 
+# required
 ffmpeg:
   # ffmpeg/ffprobe 所在目录；留空则使用环境变量 PATH 中的命令
   install-path: ''
   # 命令模板文件路径（相对路径以本配置文件所在目录为基准）
   command-template-file: './tmpl.yaml'
 
+# optional
 rclone:
   # rclone 远端目录，例如 onedrive:/temp
   remote-dir: onedrive:/temp
 
+# optional
 # https://github.com/tickstep/aliyunpan
 aliyunpan:
   # aliyunpan 已登录账号的 UID
@@ -73,6 +86,7 @@ aliyunpan:
   # 上传到网盘的目标目录
   remote-dir: '/temp'
 
+# optional
 7z:
   # 归档密码
   password: 'xxxxxxx'
@@ -92,5 +106,6 @@ aliyunpan:
   # 默认禁用（false），需要显式启用（true）
   enable-generate-checksum-file: false
 
-# 暂不实现（预留通知扩展点）
+# optional
+# TODO（预留通知扩展点）
 notify:

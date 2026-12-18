@@ -125,6 +125,9 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.BaseDir = filepath.Dir(absPath)
+	if strings.TrimSpace(cfg.Workspace) == "" {
+		cfg.Workspace = "./workspace"
+	}
 	cfg.Workspace = resolvePath(cfg.BaseDir, cfg.Workspace)
 	cfg.InitialSelectPath = resolvePath(cfg.BaseDir, cfg.InitialSelectPath)
 	cfg.FFmpeg.CommandTemplateFile = resolvePath(cfg.BaseDir, cfg.FFmpeg.CommandTemplateFile)
