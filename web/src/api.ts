@@ -48,6 +48,7 @@ export const api = {
   createTask: (payload: CreateTaskPayload) =>
     request<Task>('/api/tasks', { method: 'POST', body: JSON.stringify(payload) }),
   start: () => request<{ ok: boolean }>('/api/start', { method: 'POST' }),
+  pause: () => request<{ ok: boolean }>('/api/pause', { method: 'POST' }),
   cancel: () => request<{ ok: boolean }>('/api/cancel', { method: 'POST' }),
   clear: () => request<{ ok: boolean }>('/api/clear', { method: 'POST' }),
   reorderQueue: (taskIds: string[]) =>

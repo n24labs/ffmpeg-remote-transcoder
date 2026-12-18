@@ -140,12 +140,13 @@ export default function App() {
   const {
     meta,
     tasks,
-    started,
+    loopState,
     connected,
     error,
     clearError,
     createTask,
     start,
+    pause,
     cancel,
     clear,
     reorderQueue,
@@ -176,6 +177,8 @@ export default function App() {
   const hasRunningJob = tasks.some((task) =>
     task.fileJobs.some((job) => job.status === 'transcoding' || job.status === 'uploading'),
   )
+  const hasRunningTask = active.some((task) => task.status === 'running')
+  const canCancel = loopState === 'running' || hasRunningJob || hasRunningTask
   const canClear = active.some((task) => task.status === 'completed' || task.status === 'failed')
 
   const resetDrag = () => {
@@ -212,28 +215,6 @@ export default function App() {
               {connected ? 'Connected' : 'Reconnecting'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="blue" onClick={() => setDialogOpen(true)}>
-              New Task
-            </Button>
-            <Button
-              variant="green"
-              disabled={started || queued.length === 0}
-              onClick={() => void start()}
-            >
-              Start
-            </Button>
-            <Button
-              variant="red"
-              disabled={!started && !hasRunningJob}
-              onClick={() => void cancel()}
-            >
-              Cancel
-            </Button>
-            <Button variant="amber" disabled={!canClear} onClick={() => void clear()}>
-              Clear
-            </Button>
-          </div>
         </div>
       </header>
 
@@ -253,8 +234,59 @@ export default function App() {
         </div>
       )}
 
-      <main className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <Panel title="Queue" count={queued.length} className="lg:max-h-[calc(100vh-6.5rem)]">
+      <main className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <Panel
+          title="Queue"
+          count={queued.length}
+          icon={
+            loopState === 'running' ? (
+              <span
+                className="flex items-center text-emerald-400"
+                title="Add task loop running"
+                aria-label="Add task loop running"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-4 w-4 animate-spin [animation-duration:2.5s]"
+                >
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" strokeLinecap="round" />
+                  <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            ) : undefined
+          }
+          actions={
+            <>
+              <Button
+                variant="blue"
+                className="px-2.5 py-1 text-xs"
+                onClick={() => setDialogOpen(true)}
+              >
+                New Task
+              </Button>
+              <Button
+                variant="green"
+                className="px-2.5 py-1 text-xs"
+                disabled={loopState === 'running' || queued.length === 0}
+                onClick={() => void start()}
+              >
+                Start
+              </Button>
+              <Button
+                variant="orange"
+                className="px-2.5 py-1 text-xs"
+                disabled={loopState !== 'running'}
+                onClick={() => void pause()}
+              >
+                Pause
+              </Button>
+            </>
+          }
+          className="lg:max-h-[calc(100vh-6.5rem)]"
+        >
           {queued.length === 0 ? (
             <EmptyState text="Queue is empty. Create a task to get started." />
           ) : (
@@ -279,7 +311,31 @@ export default function App() {
           )}
         </Panel>
 
-        <Panel title="Active Tasks" count={active.length} className="lg:max-h-[calc(100vh-6.5rem)]">
+        <Panel
+          title="Active Tasks"
+          count={active.length}
+          actions={
+            <>
+              <Button
+                variant="red"
+                className="px-2.5 py-1 text-xs"
+                disabled={!canCancel}
+                onClick={() => void cancel()}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="gray"
+                className="px-2.5 py-1 text-xs"
+                disabled={!canClear}
+                onClick={() => void clear()}
+              >
+                Clear
+              </Button>
+            </>
+          }
+          className="lg:max-h-[calc(100vh-6.5rem)]"
+        >
           {active.length === 0 ? (
             <EmptyState text="No active tasks." />
           ) : (

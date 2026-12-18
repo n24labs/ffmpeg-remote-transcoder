@@ -1,12 +1,14 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-type Variant = 'blue' | 'green' | 'red' | 'amber' | 'secondary' | 'ghost'
+type Variant = 'blue' | 'green' | 'red' | 'amber' | 'orange' | 'gray' | 'secondary' | 'ghost'
 
 const variantClasses: Record<Variant, string> = {
   blue: 'bg-[#2563EB] text-white enabled:hover:bg-[#1D4ED8] disabled:opacity-40',
   green: 'bg-[#16A34A] text-white enabled:hover:bg-[#15803D] disabled:opacity-40',
   red: 'bg-[#DC2626] text-white enabled:hover:bg-[#B91C1C] disabled:opacity-40',
   amber: 'bg-[#D97706] text-white enabled:hover:bg-[#B45309] disabled:opacity-40',
+  orange: 'bg-[#EA580C] text-white enabled:hover:bg-[#C2410C] disabled:opacity-40',
+  gray: 'bg-zinc-600 text-white enabled:hover:bg-zinc-500 disabled:opacity-40',
   secondary:
     'bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-600 disabled:border-zinc-800',
   ghost:
@@ -88,23 +90,31 @@ export function ProgressBar({
 export function Panel({
   title,
   count,
+  icon,
+  actions,
   children,
   className = '',
 }: {
   title: string
   count?: number
+  icon?: ReactNode
+  actions?: ReactNode
   children: ReactNode
   className?: string
 }) {
   return (
     <section className={`flex min-h-0 flex-col rounded-lg border border-zinc-800 bg-zinc-900/40 ${className}`}>
-      <header className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-        <h2 className="text-sm font-semibold tracking-wide text-zinc-200">{title}</h2>
-        {count != null && (
-          <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-400">
-            {count}
-          </span>
-        )}
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold tracking-wide text-zinc-200">{title}</h2>
+          {icon}
+          {count != null && (
+            <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-400">
+              {count}
+            </span>
+          )}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">{children}</div>
     </section>

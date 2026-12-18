@@ -11,6 +11,7 @@ export type Meta = {
   initialSelectPath: string
 }
 
+export type LoopState = 'idle' | 'running' | 'paused'
 export type JobStatus = 'queued' | 'transcoding' | 'uploading' | 'completed' | 'failed'
 export type TaskStatus = 'queued' | 'running' | 'completed' | 'failed'
 
@@ -47,10 +48,10 @@ export type Task = {
   fileJobs: FileJob[]
 }
 
-export type SnapshotMsg = { type: 'snapshot'; tasks: Task[]; started: boolean }
+export type SnapshotMsg = { type: 'snapshot'; tasks: Task[]; state: LoopState }
 export type TaskUpdatedMsg = { type: 'task_updated'; task: Task }
 export type TaskRemovedMsg = { type: 'task_removed'; taskId: string }
-export type RuntimeMsg = { type: 'runtime'; started: boolean }
+export type RuntimeMsg = { type: 'runtime'; state: LoopState }
 export type QueueReorderedMsg = { type: 'queue_reordered'; taskIds: string[] }
 export type WsMessage = SnapshotMsg | TaskUpdatedMsg | TaskRemovedMsg | RuntimeMsg | QueueReorderedMsg
 

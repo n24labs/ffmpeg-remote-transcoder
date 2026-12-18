@@ -28,6 +28,12 @@ var (
 	ErrQueueChanged = errors.New("queue changed, please refresh and try again")
 )
 
+const (
+	LoopIdle    = "idle"
+	LoopRunning = "running"
+	LoopPaused  = "paused"
+)
+
 type CreateTaskRequest struct {
 	Template  string `json:"template"`
 	InputPath string `json:"inputPath"`
@@ -36,9 +42,9 @@ type CreateTaskRequest struct {
 }
 
 type SnapshotEvent struct {
-	Type    string        `json:"type"`
-	Tasks   []*model.Task `json:"tasks"`
-	Started bool          `json:"started"`
+	Type  string        `json:"type"`
+	Tasks []*model.Task `json:"tasks"`
+	State string        `json:"state"`
 }
 
 type TaskEvent struct {
@@ -52,8 +58,8 @@ type TaskRemovedEvent struct {
 }
 
 type RuntimeEvent struct {
-	Type    string `json:"type"`
-	Started bool   `json:"started"`
+	Type  string `json:"type"`
+	State string `json:"state"`
 }
 
 type QueueReorderedEvent struct {
@@ -84,7 +90,7 @@ type Engine struct {
 	rootCtx   context.Context
 
 	tasks          map[string]*model.Task
-	started        bool
+	loopState      string
 	running        int
 	jobRuns        map[string]*jobRun
 	nextQueueOrder int64
@@ -113,6 +119,7 @@ func New(cfg *config.Config, templates *template.Set, tools *ffmpeg.Tools, st *s
 		notifier:  n,
 		rootCtx:   context.Background(),
 		tasks:     make(map[string]*model.Task),
+		loopState: LoopIdle,
 		jobRuns:   make(map[string]*jobRun),
 	}
 	if err := e.loadTasks(); err != nil {
@@ -191,16 +198,16 @@ func (e *Engine) Snapshot() any {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return SnapshotEvent{
-		Type:    "snapshot",
-		Tasks:   e.sortedTasksLocked(),
-		Started: e.started,
+		Type:  "snapshot",
+		Tasks: e.sortedTasksLocked(),
+		State: e.loopState,
 	}
 }
 
-func (e *Engine) Tasks() ([]*model.Task, bool) {
+func (e *Engine) Tasks() ([]*model.Task, string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.sortedTasksLocked(), e.started
+	return e.sortedTasksLocked(), e.loopState
 }
 
 func (e *Engine) sortedTasksLocked() []*model.Task {
@@ -330,7 +337,7 @@ func (e *Engine) CreateTask(req CreateTaskRequest) (*model.Task, error) {
 func (e *Engine) Start() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.started {
+	if e.loopState == LoopRunning {
 		return nil
 	}
 	hasQueued := slices.ContainsFunc(e.sortedTasksLocked(), func(t *model.Task) bool {
@@ -339,18 +346,33 @@ func (e *Engine) Start() error {
 	if !hasQueued {
 		return ErrQueueEmpty
 	}
-	e.started = true
-	e.batchStartedAt = time.Now()
-	e.batchSucceeded = 0
-	e.batchFailed = 0
-	e.hub.Broadcast(RuntimeEvent{Type: "runtime", Started: true})
+	if e.loopState == LoopIdle {
+		e.batchStartedAt = time.Now()
+		e.batchSucceeded = 0
+		e.batchFailed = 0
+	}
+	e.loopState = LoopRunning
+	e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopRunning})
 	e.scheduleLocked()
 	return nil
 }
 
+// Pause stops admitting new tasks from the queue. Tasks already in Active
+// Tasks keep running their remaining jobs until they finish.
+func (e *Engine) Pause() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.loopState != LoopRunning {
+		return
+	}
+	e.loopState = LoopPaused
+	e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopPaused})
+	e.scheduleLocked()
+}
+
 func (e *Engine) Cancel() {
 	e.mu.Lock()
-	e.started = false
+	e.loopState = LoopIdle
 	var waits []chan struct{}
 	for _, run := range e.jobRuns {
 		if !run.canceled {
@@ -359,7 +381,7 @@ func (e *Engine) Cancel() {
 		}
 		waits = append(waits, run.done)
 	}
-	e.hub.Broadcast(RuntimeEvent{Type: "runtime", Started: false})
+	e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopIdle})
 	e.mu.Unlock()
 
 	for _, ch := range waits {
@@ -456,15 +478,19 @@ func (e *Engine) DeleteQueuedTask(taskID string) error {
 }
 
 func (e *Engine) scheduleLocked() {
-	if !e.started {
+	if e.loopState == LoopIdle {
 		return
 	}
+	admit := e.loopState == LoopRunning
 	for e.running < e.cfg.MaxJob {
-		task, job := e.nextQueuedJobLocked()
+		task, job := e.nextQueuedJobLocked(admit)
 		if task == nil || job == nil {
 			break
 		}
 		if task.Status == model.TaskQueued {
+			if !admit {
+				break
+			}
 			task.ResetUnfinishedJobs()
 			task.Status = model.TaskRunning
 			task.StartedAt = new(time.Now().UnixMilli())
@@ -488,15 +514,18 @@ func (e *Engine) scheduleLocked() {
 		go e.runJob(ctx, task.ID, job.ID, tmpl, job.InputPath, job.OutputPath, uploadEnabled)
 	}
 
-	if e.started && e.running == 0 && !e.hasQueuedJobsLocked() {
+	if e.loopState == LoopRunning && e.running == 0 && !e.hasQueuedJobsLocked() {
 		e.finishBatchLocked()
 	}
 }
 
-func (e *Engine) nextQueuedJobLocked() (*model.Task, *model.FileJob) {
+func (e *Engine) nextQueuedJobLocked(admit bool) (*model.Task, *model.FileJob) {
 	tasks := make([]*model.Task, 0, len(e.tasks))
 	for _, task := range e.tasks {
-		if (task.Status == model.TaskRunning || task.Status == model.TaskQueued) && task.HasQueuedJob() {
+		if !task.HasQueuedJob() {
+			continue
+		}
+		if task.Status == model.TaskRunning || (admit && task.Status == model.TaskQueued) {
 			tasks = append(tasks, task)
 		}
 	}
@@ -536,11 +565,11 @@ func (e *Engine) hasQueuedJobsLocked() bool {
 }
 
 func (e *Engine) finishBatchLocked() {
-	if !e.started {
+	if e.loopState == LoopIdle {
 		return
 	}
-	e.started = false
-	e.hub.Broadcast(RuntimeEvent{Type: "runtime", Started: false})
+	e.loopState = LoopIdle
+	e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopIdle})
 	summary := notify.BatchSummary{
 		Total:      e.batchSucceeded + e.batchFailed,
 		Succeeded:  e.batchSucceeded,
@@ -661,6 +690,13 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 	}
 
 	if run != nil && run.canceled {
+		// A job may finish right as Cancel arrives; remove any output it produced
+		// so the requeued retry starts from a clean state.
+		if res.completed {
+			if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				slog.Warn("remove canceled output failed", "path", job.OutputPath, "error", err)
+			}
+		}
 		task.ResetJob(job)
 		e.recomputeTaskLocked(task)
 		e.saveTaskLocked(task)
@@ -707,7 +743,7 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 
 	stopOnError := res.err != nil && e.cfg.DisableSkipErrorJob
 	if stopOnError {
-		e.started = false
+		e.loopState = LoopIdle
 		for _, j := range task.FileJobs {
 			if j.Status == model.JobQueued {
 				j.Status = model.JobFailed
@@ -730,7 +766,7 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 				other.cancel()
 			}
 		}
-		e.hub.Broadcast(RuntimeEvent{Type: "runtime", Started: false})
+		e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopIdle})
 	}
 
 	autoHide := task.Status == model.TaskCompleted && e.cfg.EnableAutoHideCompletedTasks
@@ -741,11 +777,8 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 		e.broadcastTaskLocked(task)
 	}
 
-	if !stopOnError && e.started {
+	if !stopOnError && e.loopState != LoopIdle {
 		e.scheduleLocked()
-	}
-	if e.started && e.running == 0 && !e.hasQueuedJobsLocked() {
-		e.finishBatchLocked()
 	}
 	e.mu.Unlock()
 
@@ -766,8 +799,9 @@ func (e *Engine) recomputeTaskLocked(task *model.Task) {
 	case task.HasQueuedJob():
 		if task.Status == model.TaskFailed {
 			// Abandoned by stop-on-error.
-		} else if e.started && task.Status == model.TaskRunning {
-			// Waiting for a free slot.
+		} else if e.loopState != LoopIdle && task.Status == model.TaskRunning {
+			// Waiting for a free slot; active tasks keep their place while the
+			// add-task loop is running or paused.
 		} else {
 			task.Status = model.TaskQueued
 			task.StartedAt = nil

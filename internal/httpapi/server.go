@@ -66,6 +66,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tasks", s.handleTasks)
 	mux.HandleFunc("POST /api/tasks", s.handleCreateTask)
 	mux.HandleFunc("POST /api/start", s.handleStart)
+	mux.HandleFunc("POST /api/pause", s.handlePause)
 	mux.HandleFunc("POST /api/cancel", s.handleCancel)
 	mux.HandleFunc("POST /api/clear", s.handleClear)
 	mux.HandleFunc("POST /api/queue/reorder", s.handleReorderQueue)
@@ -149,8 +150,8 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
-	tasks, started := s.engine.Tasks()
-	writeJSON(w, http.StatusOK, engine.SnapshotEvent{Type: "snapshot", Tasks: tasks, Started: started})
+	tasks, state := s.engine.Tasks()
+	writeJSON(w, http.StatusOK, engine.SnapshotEvent{Type: "snapshot", Tasks: tasks, State: state})
 }
 
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
@@ -176,6 +177,11 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
+	s.engine.Pause()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

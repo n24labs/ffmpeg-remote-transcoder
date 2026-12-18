@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, wsUrl } from '../api'
-import type { CreateTaskPayload, Meta, Task, WsMessage } from '../types'
+import type { CreateTaskPayload, LoopState, Meta, Task, WsMessage } from '../types'
 
 export function useTranscoder() {
   const [meta, setMeta] = useState<Meta | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
-  const [started, setStarted] = useState(false)
+  const [loopState, setLoopState] = useState<LoopState>('idle')
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
@@ -31,7 +31,7 @@ export function useTranscoder() {
       .tasks()
       .then((snapshot) => {
         setTasks(snapshot.tasks ?? [])
-        setStarted(snapshot.started)
+        setLoopState(snapshot.state)
       })
       .catch((err: Error) => setError(err.message))
 
@@ -46,7 +46,7 @@ export function useTranscoder() {
           switch (msg.type) {
             case 'snapshot':
               setTasks(msg.tasks ?? [])
-              setStarted(msg.started)
+              setLoopState(msg.state)
               break
             case 'task_updated':
               upsertTask(msg.task)
@@ -55,7 +55,7 @@ export function useTranscoder() {
               setTasks((prev) => prev.filter((task) => task.id !== msg.taskId))
               break
             case 'runtime':
-              setStarted(msg.started)
+              setLoopState(msg.state)
               break
             case 'queue_reordered':
               setTasks((prev) =>
@@ -108,6 +108,7 @@ export function useTranscoder() {
   )
 
   const start = useCallback(() => runAction(() => api.start()), [runAction])
+  const pause = useCallback(() => runAction(() => api.pause()), [runAction])
   const cancel = useCallback(() => runAction(() => api.cancel()), [runAction])
   const clear = useCallback(() => runAction(() => api.clear()), [runAction])
 
@@ -126,7 +127,7 @@ export function useTranscoder() {
       try {
         const snapshot = await api.tasks()
         setTasks(snapshot.tasks ?? [])
-        setStarted(snapshot.started)
+        setLoopState(snapshot.state)
       } catch {
         // keep current state; the next websocket event or refresh will resync
       }
@@ -146,12 +147,13 @@ export function useTranscoder() {
   return {
     meta,
     tasks,
-    started,
+    loopState,
     connected,
     error,
     clearError: () => setError(null),
     createTask,
     start,
+    pause,
     cancel,
     clear,
     reorderQueue,
