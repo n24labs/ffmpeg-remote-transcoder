@@ -57,7 +57,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `initial-select-path` | Optional initial directory for the server-side file/folder browser (absolute path; relative paths resolve against the config file directory). Empty starts from the filesystem roots. |
 | `max-job` | Maximum number of concurrently running File Jobs (not Tasks). |
 | `disable-skip-error-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
-| `disable-auto-hide-completed-tasks` | `false` (default): successfully completed tasks are hidden/removed automatically. `true`: keep them until Clear. |
+| `enable-auto-hide-completed-tasks` | `false` (default): keep completed tasks until Clear. `true`: successfully completed tasks are hidden/removed automatically. |
 | `upload.enable` | Globally enables upload; hides the upload checkbox in the UI when false. |
 | `upload.tool` | `rclone` or `aliyunpan`. |
 | `upload.enable-encrypt-upload` | Pack each transcoded file into a 7z archive before upload. |

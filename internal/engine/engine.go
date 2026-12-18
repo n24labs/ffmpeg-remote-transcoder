@@ -167,7 +167,7 @@ func (e *Engine) loadTasks() error {
 			}
 		}
 
-		if task.Status == model.TaskCompleted && !e.cfg.DisableAutoHideCompletedTasks {
+		if task.Status == model.TaskCompleted && e.cfg.EnableAutoHideCompletedTasks {
 			if err := e.store.DeleteTask(ctx, task.ID); err != nil {
 				return err
 			}
@@ -707,7 +707,7 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 		e.hub.Broadcast(RuntimeEvent{Type: "runtime", Started: false})
 	}
 
-	autoHide := task.Status == model.TaskCompleted && !e.cfg.DisableAutoHideCompletedTasks
+	autoHide := task.Status == model.TaskCompleted && e.cfg.EnableAutoHideCompletedTasks
 	if autoHide {
 		e.deleteTaskLocked(task.ID)
 	} else {

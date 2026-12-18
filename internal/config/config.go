@@ -29,8 +29,9 @@ type Config struct {
 	// false (default) continues with the remaining jobs.
 	DisableSkipErrorJob bool `yaml:"disable-skip-error-job"`
 
-	// DisableAutoHideCompletedTasks: false (default) hides completed tasks automatically.
-	DisableAutoHideCompletedTasks bool `yaml:"disable-auto-hide-completed-tasks"`
+	// EnableAutoHideCompletedTasks: true hides/removes completed tasks automatically;
+	// false (default) keeps them until Clear.
+	EnableAutoHideCompletedTasks bool `yaml:"enable-auto-hide-completed-tasks"`
 
 	Upload    UploadConfig    `yaml:"upload"`
 	FFmpeg    FFmpegConfig    `yaml:"ffmpeg"`

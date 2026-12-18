@@ -28,8 +28,8 @@ max-job: 1
 disable-skip-error-job: false
 
 # 转码成功后自动隐藏（移除）已完成任务
-# 默认启用（false），需要显式禁用（true）才会保留已完成任务直到手动 Clear
-disable-auto-hide-completed-tasks: false
+# 默认禁用（false），需要显式启用（true）才会自动隐藏；false 时保留已完成任务直到手动 Clear
+enable-auto-hide-completed-tasks: false
 
 # 转码成功后上传到云端
 upload:
