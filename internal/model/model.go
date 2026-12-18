@@ -146,6 +146,7 @@ func (t *Task) Recompute(started bool) {
 func (t *Task) ResetJob(j *FileJob) {
 	j.Status = JobQueued
 	j.Error = ""
+	j.Duration = 0
 	j.Progress = 0
 	j.Speed = 0
 	j.Elapsed = 0
@@ -155,4 +156,23 @@ func (t *Task) ResetJob(j *FileJob) {
 	j.UploadStartedAt = nil
 	j.StartedAt = nil
 	j.FinishedAt = nil
+}
+
+// ResetUnfinishedJobs resets every job that has not completed to a clean queued
+// state so the task can be retried from the remaining work.
+func (t *Task) ResetUnfinishedJobs() {
+	for _, j := range t.FileJobs {
+		if j.Status == JobCompleted {
+			continue
+		}
+		t.ResetJob(j)
+	}
+}
+
+// ResetAllJobs resets every job, including completed ones, to a clean queued
+// state so the whole task is processed again from scratch.
+func (t *Task) ResetAllJobs() {
+	for _, j := range t.FileJobs {
+		t.ResetJob(j)
+	}
 }

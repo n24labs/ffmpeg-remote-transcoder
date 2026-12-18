@@ -139,10 +139,9 @@ func (e *Engine) loadTasks() error {
 		maxOrder = max(maxOrder, task.QueueOrder)
 		for _, job := range task.FileJobs {
 			if job.Status == model.JobTranscoding || job.Status == model.JobUploading {
-				_ = os.Remove(job.OutputPath)
-				task.ResetJob(job)
-				changed = true
-			} else if job.Status == model.JobQueued && (job.Progress != 0 || job.StartedAt != nil || job.Error != "") {
+				if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					slog.Warn("remove interrupted output failed", "path", job.OutputPath, "error", err)
+				}
 				task.ResetJob(job)
 				changed = true
 			}
@@ -151,9 +150,13 @@ func (e *Engine) loadTasks() error {
 			task.Status = model.TaskCompleted
 			task.Error = ""
 		} else if task.HasQueuedJob() {
+			// Requeue every unfinished job (including jobs that failed before the
+			// restart) so the next Start retries them with a clean state.
+			task.ResetUnfinishedJobs()
 			task.Status = model.TaskQueued
 			task.StartedAt = nil
 			task.FinishedAt = nil
+			task.Error = ""
 			changed = true
 		} else {
 			task.Status = model.TaskFailed
@@ -366,11 +369,33 @@ func (e *Engine) Cancel() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, task := range e.tasks {
-		if task.Status == model.TaskRunning && !task.HasActiveJob() {
-			e.recomputeTaskLocked(task)
-			e.saveTaskLocked(task)
-			e.broadcastTaskLocked(task)
+		if task.HasActiveJob() {
+			continue
 		}
+		if task.Status != model.TaskRunning && task.Status != model.TaskQueued {
+			continue
+		}
+		// Any task that returns to the queue is retried from scratch for its
+		// unfinished jobs, including ones that failed earlier.
+		if e.cfg.EnableResetCompletedJobsOnCancel {
+			// Reset completed jobs too; remove their local outputs so the retry
+			// does not fail with an output conflict.
+			for _, job := range task.FileJobs {
+				if job.Status != model.JobCompleted {
+					continue
+				}
+				if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					slog.Warn("remove completed output failed", "path", job.OutputPath, "error", err)
+				}
+			}
+			task.ResetAllJobs()
+		} else {
+			task.ResetUnfinishedJobs()
+		}
+		task.Error = ""
+		e.recomputeTaskLocked(task)
+		e.saveTaskLocked(task)
+		e.broadcastTaskLocked(task)
 	}
 }
 
@@ -440,6 +465,7 @@ func (e *Engine) scheduleLocked() {
 			break
 		}
 		if task.Status == model.TaskQueued {
+			task.ResetUnfinishedJobs()
 			task.Status = model.TaskRunning
 			task.StartedAt = new(time.Now().UnixMilli())
 			task.FinishedAt = nil
@@ -746,6 +772,7 @@ func (e *Engine) recomputeTaskLocked(task *model.Task) {
 			task.Status = model.TaskQueued
 			task.StartedAt = nil
 			task.FinishedAt = nil
+			task.Error = ""
 		}
 	default:
 		if task.AllJobsCompleted() {

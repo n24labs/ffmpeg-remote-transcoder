@@ -58,6 +58,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `max-job` | Maximum number of concurrently running File Jobs (not Tasks). |
 | `disable-skip-error-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
 | `enable-auto-hide-completed-tasks` | `false` (default): keep completed tasks until Clear. `true`: successfully completed tasks are hidden/removed automatically. |
+| `enable-reset-completed-jobs-on-cancel` | `false` (default): Cancel only resets unfinished jobs (queued / running / failed) and keeps completed ones. `true`: Cancel resets every job including completed ones (deleting their local transcoded outputs) so the task reruns from scratch. |
 | `upload.enable` | Globally enables upload; hides the upload checkbox in the UI when false. |
 | `upload.tool` | `rclone` or `aliyunpan`. |
 | `upload.enable-encrypt-upload` | Pack each transcoded file into a 7z archive before upload. |

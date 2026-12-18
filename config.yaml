@@ -31,6 +31,12 @@ disable-skip-error-job: false
 # 默认禁用（false），需要显式启用（true）才会自动隐藏；false 时保留已完成任务直到手动 Clear
 enable-auto-hide-completed-tasks: false
 
+# 取消任务时是否也重置已完成的 Job
+# 默认禁用（false），取消只重置未开始、进行中和失败的 Job，已完成的 Job 保留
+# 设为 true 后，取消会把所有 Job（含已完成）重置为 queued，任务从头重跑
+# 注意：重置已完成的 Job 时会删除其本地转码输出文件
+enable-reset-completed-jobs-on-cancel: false
+
 # 转码成功后上传到云端
 upload:
   # 默认禁用（false），需要显式启用（true）

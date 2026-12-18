@@ -33,6 +33,11 @@ type Config struct {
 	// false (default) keeps them until Clear.
 	EnableAutoHideCompletedTasks bool `yaml:"enable-auto-hide-completed-tasks"`
 
+	// EnableResetCompletedJobsOnCancel: true resets every job, including completed
+	// ones, when Cancel is pressed so the task restarts from scratch; false
+	// (default) only resets unfinished jobs and keeps completed ones.
+	EnableResetCompletedJobsOnCancel bool `yaml:"enable-reset-completed-jobs-on-cancel"`
+
 	Upload    UploadConfig    `yaml:"upload"`
 	FFmpeg    FFmpegConfig    `yaml:"ffmpeg"`
 	Rclone    RcloneConfig    `yaml:"rclone"`
