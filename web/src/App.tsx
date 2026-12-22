@@ -241,19 +241,29 @@ export default function App() {
           icon={
             loopState === 'running' ? (
               <span
-                className="flex items-center text-emerald-400"
-                title="Add task loop running"
-                aria-label="Add task loop running"
+                className="flex items-center text-sky-400"
+                title="Add task loop running — waiting for new tasks"
+                aria-label="Add task loop running — waiting for new tasks"
               >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
-                  className="h-4 w-4 animate-spin [animation-duration:2.5s]"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-[18px] w-[18px]"
                 >
-                  <path d="M21 12a9 9 0 1 1-2.64-6.36" strokeLinecap="round" />
-                  <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
+                  <path
+                    d="M12 12C10.3 9.4 8.5 7.5 6 7.5 3.4 7.5 2 9.4 2 12s1.4 4.5 4 4.5c2.5 0 4.3-1.9 6-4.5 1.7 2.6 3.5 4.5 6 4.5 2.6 0 4-1.9 4-4.5s-1.4-4.5-4-4.5c-2.5 0-4.3 1.9-6 4.5Z"
+                    pathLength={100}
+                    className="text-sky-400/35"
+                  />
+                  <path
+                    d="M12 12C10.3 9.4 8.5 7.5 6 7.5 3.4 7.5 2 9.4 2 12s1.4 4.5 4 4.5c2.5 0 4.3-1.9 6-4.5 1.7 2.6 3.5 4.5 6 4.5 2.6 0 4-1.9 4-4.5s-1.4-4.5-4-4.5c-2.5 0-4.3 1.9-6 4.5Z"
+                    pathLength={100}
+                    className="infinity-trace text-sky-300"
+                  />
                 </svg>
               </span>
             ) : undefined
@@ -314,6 +324,25 @@ export default function App() {
         <Panel
           title="Active Tasks"
           count={active.length}
+          icon={
+            hasRunningTask || hasRunningJob ? (
+              <span
+                className="flex items-center text-emerald-400"
+                title="Tasks running"
+                aria-label="Tasks running"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-4 w-4 animate-spin [animation-duration:2.5s]"
+                >
+                  <path d="M21 12a9 9 0 1 1-6.22-8.56" strokeLinecap="round" />
+                </svg>
+              </span>
+            ) : undefined
+          }
           actions={
             <>
               <Button

@@ -17,3 +17,17 @@ body {
   scrollbar-width: thin;
   scrollbar-color: #3f3f46 transparent;
 }
+
+@keyframes infinity-trace {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+.infinity-trace {
+  stroke-dasharray: 18 82;
+  animation: infinity-trace 1.8s linear infinite;
+}
