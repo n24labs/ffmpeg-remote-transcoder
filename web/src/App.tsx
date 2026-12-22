@@ -8,7 +8,7 @@ import { TaskCard } from './components/TaskCard'
 import { Badge, Button, Panel } from './components/ui'
 
 const INFINITY_PATH =
-  'M12 12C10.3 9.4 8.5 7.5 6 7.5 3.4 7.5 2 9.4 2 12s1.4 4.5 4 4.5c2.5 0 4.3-1.9 6-4.5 1.7 2.6 3.5 4.5 6 4.5 2.6 0 4-1.9 4-4.5s-1.4-4.5-4-4.5c-2.5 0-4.3 1.9-6 4.5Z'
+  'M12 12C13.5 10.2 15.5 7.5 17.5 7.5C20 7.5 22 9.2 22 12C22 14.8 20 16.5 17.5 16.5C15.5 16.5 13.5 13.8 12 12C10.5 10.2 8.5 7.5 6.5 7.5C4 7.5 2 9.2 2 12C2 14.8 4 16.5 6.5 16.5C8.5 16.5 10.5 13.8 12 12Z'
 
 type QueueItemProps = {
   task: Task
