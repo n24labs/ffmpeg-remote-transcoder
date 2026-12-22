@@ -126,9 +126,10 @@ type templateInfo struct {
 }
 
 type metaResponse struct {
-	Templates         []templateInfo `json:"templates"`
-	UploadEnabled     bool           `json:"uploadEnabled"`
-	InitialSelectPath string         `json:"initialSelectPath"`
+	Templates                  []templateInfo `json:"templates"`
+	UploadEnabled              bool           `json:"uploadEnabled"`
+	InitialSelectPath          string         `json:"initialSelectPath"`
+	ResetCompletedJobsOnCancel bool           `json:"resetCompletedJobsOnCancel"`
 }
 
 func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
@@ -143,9 +144,10 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, http.StatusOK, metaResponse{
-		Templates:         infos,
-		UploadEnabled:     s.cfg.Upload.Enable,
-		InitialSelectPath: s.cfg.InitialSelectPath,
+		Templates:                  infos,
+		UploadEnabled:              s.cfg.Upload.Enable,
+		InitialSelectPath:          s.cfg.InitialSelectPath,
+		ResetCompletedJobsOnCancel: s.cfg.EnableResetCompletedJobsOnCancel,
 	})
 }
 

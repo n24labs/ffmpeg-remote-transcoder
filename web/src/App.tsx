@@ -3,6 +3,7 @@ import type { DragEvent } from 'react'
 import { basename } from './format'
 import type { Task } from './types'
 import { useTranscoder } from './hooks/useTranscoder'
+import { ConfirmDialog } from './components/ConfirmDialog'
 import { CreateTaskDialog } from './components/CreateTaskDialog'
 import { TaskCard } from './components/TaskCard'
 import { Badge, Button, Panel } from './components/ui'
@@ -156,6 +157,7 @@ export default function App() {
     deleteTask,
   } = useTranscoder()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [pendingConfirm, setPendingConfirm] = useState<'pause' | 'cancel' | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverId, setDragOverId] = useState<string | null>(null)
 
@@ -184,6 +186,7 @@ export default function App() {
   const canCancel = loopState === 'running' || hasRunningJob || hasRunningTask
   const canClear = active.some((task) => task.status === 'completed' || task.status === 'failed')
   const queueFlowing = loopState === 'running' && queued.length > 0
+  const resetCompletedJobsOnCancel = meta?.resetCompletedJobsOnCancel ?? false
 
   const resetDrag = () => {
     setDraggingId(null)
@@ -303,7 +306,7 @@ export default function App() {
                 variant="orange"
                 className="px-2.5 py-1 text-xs"
                 disabled={loopState !== 'running'}
-                onClick={() => void pause()}
+                onClick={() => setPendingConfirm('pause')}
               >
                 Pause
               </Button>
@@ -336,7 +339,7 @@ export default function App() {
         </Panel>
 
         <Panel
-          title="Active Tasks"
+          title="Runner"
           count={active.length}
           icon={
             hasRunningTask || hasRunningJob ? (
@@ -363,7 +366,7 @@ export default function App() {
                 variant="red"
                 className="px-2.5 py-1 text-xs"
                 disabled={!canCancel}
-                onClick={() => void cancel()}
+                onClick={() => setPendingConfirm('cancel')}
               >
                 Cancel
               </Button>
@@ -380,7 +383,7 @@ export default function App() {
           className="lg:max-h-[calc(100vh-6.5rem)]"
         >
           {active.length === 0 ? (
-            <EmptyState text="No active tasks." />
+            <EmptyState text="Runner is empty." />
           ) : (
             <div className="space-y-3">
               {active.map((task) => (
@@ -397,6 +400,53 @@ export default function App() {
         meta={meta}
         onCreate={createTask}
       />
+      {pendingConfirm === 'pause' && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPendingConfirm(null)
+          }}
+          title="Pause the queue loop?"
+          description={
+            <>
+              <p>
+                The queue loop stops moving new tasks into Runner. Tasks already in Runner keep
+                running to completion.
+              </p>
+            </>
+          }
+          confirmLabel="Pause"
+          cancelLabel="Keep running"
+          confirmVariant="orange"
+          onConfirm={() => void pause()}
+        />
+      )}
+      {pendingConfirm === 'cancel' && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPendingConfirm(null)
+          }}
+          title="Cancel running tasks?"
+          description={
+            <>
+              <p>
+                This stops the queue loop and cancels all currently running tasks. Files produced by
+                in-progress transcodes are deleted, and unfinished tasks return to the Queue.
+              </p>
+              {resetCompletedJobsOnCancel && (
+                <p className="mt-2">
+                  Completed jobs inside those tasks are also reset and their local outputs deleted.
+                </p>
+              )}
+            </>
+          }
+          confirmLabel="Cancel tasks"
+          cancelLabel="Keep running"
+          confirmVariant="red"
+          onConfirm={() => void cancel()}
+        />
+      )}
     </div>
   )
 }

@@ -9,6 +9,7 @@ export type Meta = {
   templates: TemplateInfo[]
   uploadEnabled: boolean
   initialSelectPath: string
+  resetCompletedJobsOnCancel: boolean
 }
 
 export type LoopState = 'idle' | 'running' | 'paused'

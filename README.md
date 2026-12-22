@@ -8,7 +8,7 @@ tasks, manage the queue and watch progress.
 
 - **Single binary**: Go backend (REST + WebSocket + SQLite) with an embedded Vite + React + Base UI + Tailwind frontend.
 - **Template-driven ffmpeg**: `folder` templates expand a folder into one File Job per matching file (non-recursive); `file` templates process a single file. Transcode parameters live only in the template file.
-- **Queue control**: create tasks, drag to reorder queued tasks, remove queued tasks, Start / Pause / Cancel / Clear. While the add-task loop runs, queued tasks flow into Active Tasks automatically; Pause stops admitting new tasks without interrupting active ones.
+- **Queue control**: create tasks, drag to reorder queued tasks, remove queued tasks, Start / Pause / Cancel / Clear. While the add-task loop runs, queued tasks flow into Runner automatically; Pause stops admitting new tasks without interrupting active ones.
 - **Live progress**: per File Job progress, speed, elapsed time, ETA, plus a separate elapsed timer for uploads, pushed over WebSocket.
 - **Persistent queue**: tasks and jobs are stored in SQLite; interrupted jobs return to the queue after a restart.
 - **Optional auth**: HTTP Basic Auth using the browser's native login dialog.
