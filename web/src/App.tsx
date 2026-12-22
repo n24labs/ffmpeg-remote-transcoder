@@ -7,6 +7,9 @@ import { CreateTaskDialog } from './components/CreateTaskDialog'
 import { TaskCard } from './components/TaskCard'
 import { Badge, Button, Panel } from './components/ui'
 
+const INFINITY_PATH =
+  'M12 12C10.3 9.4 8.5 7.5 6 7.5 3.4 7.5 2 9.4 2 12s1.4 4.5 4 4.5c2.5 0 4.3-1.9 6-4.5 1.7 2.6 3.5 4.5 6 4.5 2.6 0 4-1.9 4-4.5s-1.4-4.5-4-4.5c-2.5 0-4.3 1.9-6 4.5Z'
+
 type QueueItemProps = {
   task: Task
   dragging: boolean
@@ -180,6 +183,7 @@ export default function App() {
   const hasRunningTask = active.some((task) => task.status === 'running')
   const canCancel = loopState === 'running' || hasRunningJob || hasRunningTask
   const canClear = active.some((task) => task.status === 'completed' || task.status === 'failed')
+  const queueFlowing = loopState === 'running' && queued.length > 0
 
   const resetDrag = () => {
     setDraggingId(null)
@@ -241,9 +245,17 @@ export default function App() {
           icon={
             loopState === 'running' ? (
               <span
-                className="flex items-center text-sky-400"
-                title="Add task loop running — waiting for new tasks"
-                aria-label="Add task loop running — waiting for new tasks"
+                className="flex items-center"
+                title={
+                  queueFlowing
+                    ? 'Add task loop running — waiting for new tasks'
+                    : 'Add task loop running — queue is empty'
+                }
+                aria-label={
+                  queueFlowing
+                    ? 'Add task loop running — waiting for new tasks'
+                    : 'Add task loop running — queue is empty'
+                }
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -255,15 +267,17 @@ export default function App() {
                   className="h-[18px] w-[18px]"
                 >
                   <path
-                    d="M12 12C10.3 9.4 8.5 7.5 6 7.5 3.4 7.5 2 9.4 2 12s1.4 4.5 4 4.5c2.5 0 4.3-1.9 6-4.5 1.7 2.6 3.5 4.5 6 4.5 2.6 0 4-1.9 4-4.5s-1.4-4.5-4-4.5c-2.5 0-4.3 1.9-6 4.5Z"
+                    d={INFINITY_PATH}
                     pathLength={100}
-                    className="text-sky-400/35"
+                    className={queueFlowing ? 'text-sky-400/35' : 'text-sky-400/60'}
                   />
-                  <path
-                    d="M12 12C10.3 9.4 8.5 7.5 6 7.5 3.4 7.5 2 9.4 2 12s1.4 4.5 4 4.5c2.5 0 4.3-1.9 6-4.5 1.7 2.6 3.5 4.5 6 4.5 2.6 0 4-1.9 4-4.5s-1.4-4.5-4-4.5c-2.5 0-4.3 1.9-6 4.5Z"
-                    pathLength={100}
-                    className="infinity-trace text-sky-300"
-                  />
+                  {queueFlowing && (
+                    <path
+                      d={INFINITY_PATH}
+                      pathLength={100}
+                      className="infinity-trace text-sky-300"
+                    />
+                  )}
                 </svg>
               </span>
             ) : undefined
