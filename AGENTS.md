@@ -111,7 +111,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 - **Cancel**: stops the loop, cancels all currently running File Jobs (transcoding or uploading), deletes their partial/output files and temporary archives, and puts unfinished tasks back into the queue. Already completed File Jobs/Tasks are not revoked. With `enable-reset-completed-jobs-on-cancel: true`, completed File Jobs inside requeued tasks are also reset and their local outputs removed.
 - **Confirmations**: `Pause` and `Cancel` open a confirmation dialog before applying. The dialog explains the exact effects, including whether completed jobs in requeued tasks are reset (`enable-reset-completed-jobs-on-cancel`).
 - **Clear**: removes completed and failed tasks from the Runner area.
-- **Errors**: output conflicts (existing output file) and ffmpeg/probe/upload errors are shown on the task and File Job.
+- **Errors**: output conflicts (existing output file) and ffmpeg/probe/upload errors are shown on the task and File Job. When the ffmpeg command itself fails, the File Job also stores and displays the full executed command with a copy button; other error types do not show a command.
 - **Persistence**: tasks and File Jobs are stored in SQLite; interrupted jobs are reset to queued on restart.
 
 ## Upload pipeline

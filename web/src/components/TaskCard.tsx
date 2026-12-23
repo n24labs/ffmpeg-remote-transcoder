@@ -233,6 +233,19 @@ function JobRow({ job, upload, folderMode }: { job: FileJob; upload: boolean; fo
           {job.error}
         </pre>
       )}
+      {job.command && (
+        <div className="mt-2 rounded border border-zinc-800 bg-zinc-950/70">
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 px-2 py-1">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              Command
+            </span>
+            <CopyButton value={job.command} label="command" />
+          </div>
+          <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap break-all px-2 py-1.5 font-mono text-[11px] leading-relaxed text-zinc-300">
+            {job.command}
+          </pre>
+        </div>
+      )}
     </div>
   )
 }

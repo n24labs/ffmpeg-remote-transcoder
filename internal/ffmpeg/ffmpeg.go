@@ -226,3 +226,35 @@ func (t *lineTail) String() string {
 	}
 	return msg
 }
+
+// FormatCommand renders an argv slice as a single command line for display.
+// Arguments containing whitespace or shell metacharacters are double-quoted.
+func FormatCommand(args []string) string {
+	parts := make([]string, len(args))
+	for i, arg := range args {
+		parts[i] = quoteCommandArg(arg)
+	}
+	return strings.Join(parts, " ")
+}
+
+func quoteCommandArg(arg string) string {
+	if arg == "" {
+		return `""`
+	}
+	safe := true
+	for _, r := range arg {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case strings.ContainsRune("_-./\\:=+@%", r):
+		default:
+			safe = false
+		}
+		if !safe {
+			break
+		}
+	}
+	if safe {
+		return arg
+	}
+	return `"` + strings.ReplaceAll(arg, `"`, `\"`) + `"`
+}

@@ -22,6 +22,7 @@ export type FileJob = {
   outputPath: string
   status: JobStatus
   error?: string
+  command?: string
   duration: number
   progress: number
   speed: number

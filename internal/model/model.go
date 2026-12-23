@@ -37,6 +37,7 @@ type FileJob struct {
 	OutputPath      string   `json:"outputPath"`
 	Status          string   `json:"status"`
 	Error           string   `json:"error,omitempty"`
+	Command         string   `json:"command,omitempty"`
 	Duration        float64  `json:"duration"`
 	Progress        float64  `json:"progress"`
 	Speed           float64  `json:"speed"`
@@ -146,6 +147,7 @@ func (t *Task) Recompute(started bool) {
 func (t *Task) ResetJob(j *FileJob) {
 	j.Status = JobQueued
 	j.Error = ""
+	j.Command = ""
 	j.Duration = 0
 	j.Progress = 0
 	j.Speed = 0

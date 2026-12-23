@@ -76,6 +76,7 @@ type jobRun struct {
 type jobResult struct {
 	completed bool
 	err       error
+	command   string
 }
 
 type Engine struct {
@@ -612,6 +613,8 @@ func (e *Engine) runJob(ctx context.Context, taskID, jobID string, tmpl *templat
 	if err != nil {
 		if ctx.Err() != nil {
 			_ = os.Remove(output)
+		} else {
+			result.command = ffmpeg.FormatCommand(args)
 		}
 		result.err = err
 		return
@@ -716,10 +719,12 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 	if res.err != nil {
 		job.Status = model.JobFailed
 		job.Error = res.err.Error()
+		job.Command = res.command
 		job.ETA = nil
 	} else {
 		job.Status = model.JobCompleted
 		job.Error = ""
+		job.Command = ""
 		job.Progress = 100
 		job.Speed = 0
 		job.ETA = new(0.0)
