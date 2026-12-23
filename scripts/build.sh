@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BASE_URL_PATH="${BASE_URL_PATH:-/}"
-OUT_DIR="${OUT_DIR:-dist}"
+OUT_DIR="${OUT_DIR:-build}"
 APP="transcoder"
 LDFLAGS="-s -w -X main.baseURLPath=${BASE_URL_PATH}"
 

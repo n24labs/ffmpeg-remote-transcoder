@@ -35,7 +35,7 @@ Build:
 # Build frontend and binary into ./bin/transcoder
 make build
 
-# Cross-compile Windows / Linux / macOS binaries into ./dist
+# Cross-compile Windows / Linux / macOS binaries into ./build
 ./scripts/build.sh --all
 
 # Build with a custom base URL path (default "/")
