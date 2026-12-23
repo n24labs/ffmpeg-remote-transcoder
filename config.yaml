@@ -107,23 +107,37 @@ aliyunpan:
   enable-generate-checksum-file: false
 
 # optional
+# 通知设置：任务结束或整批完成后发送通知
 notify:
+  # 默认禁用（false），需要显式启用（true）
   enable: false
-  channel: 
+  # 通知渠道列表，目前支持：email
+  channel:
     - 'email'
 
 # optional
+# 邮件通知设置（notify.enable 为 true 且 channel 包含 email 时生效）
 email:
-  mode: batch # per-task 默认为 batch
-  format: message # message 人类可读，json 机器可读
-  smtp_server: '' # 默认 587 端口，使用其他端口，需要显示添加
+  # 发送模式：batch | per-task
+  # 默认 batch：每批任务全部结束后汇总发送一封邮件
+  # per-task：每个任务结束时单独发送一封邮件
+  mode: batch
+  # 邮件内容格式：message | json
+  # message：人类可读文本；json：结构化 JSON，便于程序处理
+  format: message
+  # SMTP 服务器地址，可带端口（如 smtp.qq.com:465）
+  # 未指定端口时默认使用 587（STARTTLS）；465 端口使用隐式 TLS
+  smtp_server: ''
+  # 发件邮箱
   mail: 'xxxxx'
+  # 邮箱密码或授权码
   password: 'xxxxx'
+  # 收件人邮箱列表
   recipient:
     - 'xxx@mail.com'
     - 'xxx@mail.com'
     - 'xxx@mail.com'
 
 # optional
-# TODO
+# TODO: Telegram 通知（预留扩展）
 telegram_bot:
