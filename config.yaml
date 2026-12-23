@@ -107,5 +107,23 @@ aliyunpan:
   enable-generate-checksum-file: false
 
 # optional
-# TODO（预留通知扩展点）
 notify:
+  enable: false
+  channel: 
+    - 'email'
+
+# optional
+email:
+  mode: batch # per-task 默认为 batch
+  format: message # message 人类可读，json 机器可读
+  smtp_server: '' # 默认 587 端口，使用其他端口，需要显示添加
+  mail: 'xxxxx'
+  password: 'xxxxx'
+  recipient:
+    - 'xxx@mail.com'
+    - 'xxx@mail.com'
+    - 'xxx@mail.com'
+
+# optional
+# TODO
+telegram_bot:

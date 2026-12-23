@@ -97,8 +97,7 @@ type Engine struct {
 	nextQueueOrder int64
 
 	batchStartedAt time.Time
-	batchSucceeded int
-	batchFailed    int
+	batchTasks     []*model.Task
 }
 
 func New(cfg *config.Config, templates *template.Set, tools *ffmpeg.Tools, st *store.Store, h *hub.Hub, up upload.Uploader, n notify.Notifier) (*Engine, error) {
@@ -349,8 +348,7 @@ func (e *Engine) Start() error {
 	}
 	if e.loopState == LoopIdle {
 		e.batchStartedAt = time.Now()
-		e.batchSucceeded = 0
-		e.batchFailed = 0
+		e.batchTasks = nil
 	}
 	e.loopState = LoopRunning
 	e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopRunning})
@@ -515,7 +513,7 @@ func (e *Engine) scheduleLocked() {
 		go e.runJob(ctx, task.ID, job.ID, tmpl, job.InputPath, job.OutputPath, uploadEnabled)
 	}
 
-	if e.loopState == LoopRunning && e.running == 0 && !e.hasQueuedJobsLocked() {
+	if e.loopState != LoopIdle && e.running == 0 && !e.hasQueuedJobsLocked() {
 		e.finishBatchLocked()
 	}
 }
@@ -572,11 +570,9 @@ func (e *Engine) finishBatchLocked() {
 	e.loopState = LoopIdle
 	e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopIdle})
 	summary := notify.BatchSummary{
-		Total:      e.batchSucceeded + e.batchFailed,
-		Succeeded:  e.batchSucceeded,
-		Failed:     e.batchFailed,
 		StartedAt:  e.batchStartedAt,
 		FinishedAt: time.Now(),
+		Tasks:      slices.Clone(e.batchTasks),
 	}
 	go func() {
 		if err := e.notifier.NotifyBatch(e.rootCtx, summary); err != nil {
@@ -738,11 +734,6 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 
 	var notifyTask *model.Task
 	if wasRunning && (task.Status == model.TaskCompleted || task.Status == model.TaskFailed) {
-		if task.Status == model.TaskCompleted {
-			e.batchSucceeded++
-		} else {
-			e.batchFailed++
-		}
 		notifyTask = task.Clone()
 	}
 
@@ -762,7 +753,6 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 		}
 		task.FinishedAt = new(now)
 		if wasRunning && notifyTask == nil {
-			e.batchFailed++
 			notifyTask = task.Clone()
 		}
 		for id, other := range e.jobRuns {
@@ -772,6 +762,12 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 			}
 		}
 		e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopIdle})
+	}
+	if stopOnError && wasRunning {
+		notifyTask = task.Clone()
+	}
+	if notifyTask != nil {
+		e.batchTasks = append(e.batchTasks, notifyTask)
 	}
 
 	autoHide := task.Status == model.TaskCompleted && e.cfg.EnableAutoHideCompletedTasks

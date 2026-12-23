@@ -72,7 +72,10 @@ func run(configPath string) error {
 	if err != nil {
 		return err
 	}
-	notifier := notify.New(cfg)
+	notifier, err := notify.New(cfg)
+	if err != nil {
+		return err
+	}
 
 	var eng *engine.Engine
 	h := hub.New(func() any {

@@ -7,7 +7,7 @@ A self-hosted, single-binary web transcoder driven entirely by `config.yaml` and
 - Template-driven ffmpeg commands; no transcode parameters in the GUI
 - Per File Job live progress, speed, elapsed time, ETA and upload progress
 - Optional rclone upload with 7z encryption / volume split / sha256 checksum
-- Optional rclone or aliyunpan upload pipeline; notification extension point reserved
+- Optional rclone or aliyunpan upload pipeline; optional email notifications (per-task or batch, message or JSON)
 
 ## Build
 
@@ -76,7 +76,13 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `7z.enable-encrypt-filename` | Encrypt archive file names (`-mhe=on`). |
 | `7z.disable-only-archive` | Default `false` archives without compression (`-mx0`); `true` uses 7z default compression level. |
 | `7z.enable-generate-checksum-file` | Generate a sha256 checksum file of the transcoded file and pack it inside the archive. |
-| `notify` | Reserved section; parsed but not implemented yet. |
+| `notify.enable` | Enable notifications (default `false`). |
+| `notify.channel` | List of channels to send through; currently `email`. |
+| `email.mode` | `batch` (one notification when all tasks in the batch reach terminal state) or `per-task` (one notification per terminal task). |
+| `email.format` | `message` (human-readable text) or `json` (machine-readable payload). |
+| `email.smtp_server` | SMTP host; defaults to port 587 when omitted; `host:465` uses implicit TLS. |
+| `email.mail`, `email.password` | SMTP account and password/auth code (empty password skips AUTH). |
+| `email.recipient` | Recipient email addresses. |
 
 ## Templates (`tmpl.yaml`)
 
@@ -122,9 +128,17 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 4. With `upload.tool: aliyunpan`, the app first checks the active CLI account (via `aliyunpan who`) and switches to `aliyunpan.uid` with `aliyunpan su <uid>` if needed, then runs `aliyunpan upload -p 1 -retry 3 -ow -driveId <drive-id> <file...> <remote-dir>`. Archive volumes are passed as individual files so they land directly in the remote directory (uploading a directory would create an extra nested folder). Progress is parsed from the CLI's carriage-return progress lines; success/failure is determined from the CLI output because the CLI exits 0 even when uploads fail. The account must be logged in beforehand with `aliyunpan login`.
 5. On success, the original/transcoded files are deleted according to `upload.enable-delete-original-file` and `upload.disable-delete-transcoded-file`.
 
+## Notifications
+
+- `internal/notify` implements the `Notifier` interface with `NotifyTask` (per-task) and `NotifyBatch` (batch) hooks. `notify.New` builds a `Multi` dispatcher from `notify.channel`; each channel carries its own `mode` (`batch` / `per-task`) and `format` (`message` / `json`), and `Multi` routes each notification only to channels matching the mode.
+- A terminal task has one of three outcomes: `completed` (all jobs completed), `failed` (all jobs failed) or `partial` (some completed and some failed).
+- The engine calls `NotifyTask` when a task reaches a terminal state and `NotifyBatch` when the batch loop ends with every task terminal (the batch includes tasks that reached a terminal state during the current Start -> finish cycle).
+- Email channel uses `net/smtp` with STARTTLS on port 587 (or implicit TLS on 465); `message` format sends plain text, `json` format sends a structured JSON body with `event`, `outcome`, `counts` and `task` / `tasks`.
+- New channels can be added by implementing the unexported `channel` interface in `internal/notify` and registering them in `notify.New` and config validation.
+
 ## Extension points
 
-- **notify**: `internal/notify` defines the `Notifier` interface with per-task (`NotifyTask`) and batch summary (`NotifyBatch`) hooks. The engine already calls both; the default `Noop` notifier can be replaced in `notify.New` once a notification backend is implemented.
+- **notify**: additional channels (e.g. telegram_bot) can be added in `internal/notify` and wired in `notify.New`; the `Notifier` interface and engine hooks are already in place.
 
 ## Development
 

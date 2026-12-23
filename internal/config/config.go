@@ -44,8 +44,8 @@ type Config struct {
 	Aliyunpan AliyunpanConfig `yaml:"aliyunpan"`
 	SevenZip  SevenZipConfig  `yaml:"7z"`
 
-	// Notify is a reserved extension point, parsed but not implemented yet.
-	Notify any `yaml:"notify"`
+	Notify NotifyConfig `yaml:"notify"`
+	Email  EmailConfig  `yaml:"email"`
 
 	// BaseDir is the directory containing the config file. Relative paths in the
 	// config are resolved against it.
@@ -90,6 +90,20 @@ type SevenZipConfig struct {
 	EnableGenerateChecksumFile bool   `yaml:"enable-generate-checksum-file"`
 }
 
+type NotifyConfig struct {
+	Enable  bool     `yaml:"enable"`
+	Channel []string `yaml:"channel"`
+}
+
+type EmailConfig struct {
+	Mode       string   `yaml:"mode"`
+	Format     string   `yaml:"format"`
+	SMTPServer string   `yaml:"smtp_server"`
+	Mail       string   `yaml:"mail"`
+	Password   string   `yaml:"password"`
+	Recipient  []string `yaml:"recipient"`
+}
+
 func defaults() Config {
 	return Config{
 		Host:      "0.0.0.0",
@@ -104,6 +118,10 @@ func defaults() Config {
 		},
 		SevenZip: SevenZipConfig{
 			VolumeSize: 4000,
+		},
+		Email: EmailConfig{
+			Mode:   "batch",
+			Format: "message",
 		},
 	}
 }
@@ -127,6 +145,14 @@ func Load(path string) (*Config, error) {
 	cfg.BaseDir = filepath.Dir(absPath)
 	if strings.TrimSpace(cfg.Workspace) == "" {
 		cfg.Workspace = "./workspace"
+	}
+	cfg.Email.Mode = strings.ToLower(strings.TrimSpace(cfg.Email.Mode))
+	if cfg.Email.Mode == "" {
+		cfg.Email.Mode = "batch"
+	}
+	cfg.Email.Format = strings.ToLower(strings.TrimSpace(cfg.Email.Format))
+	if cfg.Email.Format == "" {
+		cfg.Email.Format = "message"
 	}
 	cfg.Workspace = resolvePath(cfg.BaseDir, cfg.Workspace)
 	cfg.InitialSelectPath = resolvePath(cfg.BaseDir, cfg.InitialSelectPath)
@@ -181,6 +207,58 @@ func (c *Config) validate() error {
 		info, err := os.Stat(c.InitialSelectPath)
 		if err != nil || !info.IsDir() {
 			return fmt.Errorf("initial-select-path must be an existing directory: %s", c.InitialSelectPath)
+		}
+	}
+	if c.Notify.Enable {
+		if len(c.Notify.Channel) == 0 {
+			return errors.New("notify.channel must not be empty when notify.enable is true")
+		}
+		seen := make(map[string]struct{}, len(c.Notify.Channel))
+		for _, raw := range c.Notify.Channel {
+			name := strings.ToLower(strings.TrimSpace(raw))
+			if name == "" {
+				return errors.New("notify.channel must not contain empty names")
+			}
+			if _, dup := seen[name]; dup {
+				return fmt.Errorf("duplicate notify channel: %q", raw)
+			}
+			seen[name] = struct{}{}
+			switch name {
+			case "email":
+				if err := c.validateEmail(); err != nil {
+					return err
+				}
+			default:
+				return fmt.Errorf("unsupported notify channel: %q", raw)
+			}
+		}
+	}
+	return nil
+}
+
+func (c *Config) validateEmail() error {
+	switch c.Email.Mode {
+	case "batch", "per-task":
+	default:
+		return fmt.Errorf("email.mode must be batch or per-task, got %q", c.Email.Mode)
+	}
+	switch c.Email.Format {
+	case "message", "json":
+	default:
+		return fmt.Errorf("email.format must be message or json, got %q", c.Email.Format)
+	}
+	if strings.TrimSpace(c.Email.SMTPServer) == "" {
+		return errors.New("email.smtp_server must be set when notify.enable is true and email channel is enabled")
+	}
+	if strings.TrimSpace(c.Email.Mail) == "" {
+		return errors.New("email.mail must be set when notify.enable is true and email channel is enabled")
+	}
+	if len(c.Email.Recipient) == 0 {
+		return errors.New("email.recipient must contain at least one address when notify.enable is true and email channel is enabled")
+	}
+	for _, r := range c.Email.Recipient {
+		if strings.TrimSpace(r) == "" {
+			return errors.New("email.recipient must not contain empty addresses")
 		}
 	}
 	return nil

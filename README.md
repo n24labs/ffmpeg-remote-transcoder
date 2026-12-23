@@ -13,6 +13,7 @@ tasks, manage the queue and watch progress.
 - **Persistent queue**: tasks and jobs are stored in SQLite; interrupted jobs return to the queue after a restart.
 - **Optional auth**: HTTP Basic Auth using the browser's native login dialog.
 - **Optional upload**: rclone or aliyunpan, with optional 7z archive encryption, volume splitting, random archive names, filename encryption and a packed sha256 checksum file.
+- **Optional notifications**: email notifications per task or per batch, in human-readable text or JSON format.
 - **Custom base URL**: build with `BASE_URL_PATH=/transcoder/` to serve the UI and API under a subpath.
 
 ## Requirements
@@ -71,6 +72,13 @@ See the annotated `config.yaml` for all options. A few important ones:
 | `enable-reset-completed-jobs-on-cancel` | `false` (default): Cancel resets only unfinished jobs and keeps completed ones; `true`: reset every job (deleting local outputs of completed jobs) so the task reruns from scratch. |
 | `upload.enable` | Globally enable upload and show the upload checkbox in the UI. |
 | `upload.tool` | `rclone` or `aliyunpan`. |
+| `notify.enable` | Enable notifications (default `false`). |
+| `notify.channel` | Channels to send through, e.g. `['email']`. |
+| `email.mode` | `batch` (one notification when every task in the batch reaches a terminal state) or `per-task` (one notification per terminal task). |
+| `email.format` | `message` for human-readable text or `json` for machine-readable JSON. |
+| `email.smtp_server` | SMTP server host; port defaults to 587 when omitted, add `:465` for implicit TLS. |
+| `email.mail`, `email.password` | SMTP account and password/auth code. |
+| `email.recipient` | List of recipient email addresses. |
 | `ffmpeg.command-template-file` | Path to the template file. |
 
 Naming convention: `enable-*` options are opt-in (default disabled), `disable-*` options are
@@ -109,6 +117,16 @@ opt-out (default enabled).
    interactive `aliyunpan login`; the app switches to the configured account if needed.
 4. On success, original/transcoded files are deleted according to
    `upload.enable-delete-original-file` and `upload.disable-delete-transcoded-file`.
+
+## Notifications
+
+When `notify.enable` is true, each configured channel sends notifications using its own `mode` and `format`:
+
+- A task reaches a terminal state in one of three outcomes: **completed** (all jobs completed), **failed** (all jobs failed) or **partial** (some jobs completed and some failed).
+- `per-task` mode sends one notification for each task when it reaches a terminal state.
+- `batch` mode sends one notification after every task in the batch has reached a terminal state.
+- `message` format produces a readable plain-text email; `json` format puts a structured JSON payload in the email body (`event`, `outcome`, `counts`, `task` / `tasks`).
+- Multiple channels can be listed in `notify.channel` (currently `email` is implemented).
 
 ## Development
 
