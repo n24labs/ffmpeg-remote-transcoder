@@ -36,12 +36,10 @@ Build:
 make build
 
 # Cross-compile Windows / Linux / macOS binaries into ./build
-./scripts/build.sh --all
+make build-all
 
 # Build with a custom base URL path (default "/")
 make build BASE_URL_PATH=/transcoder/
-# or
-BASE_URL_PATH=/transcoder/ ./scripts/build.sh
 ```
 
 ## Run

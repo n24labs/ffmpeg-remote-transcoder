@@ -20,11 +20,8 @@ make build
 # Custom base URL path (default "/")
 make build BASE_URL_PATH=/transcoder/
 
-# Or with the shell script (works on Windows Git Bash as well)
-BASE_URL_PATH=/transcoder/ ./scripts/build.sh
-
 # Cross-compile Windows / Linux / macOS binaries into ./build
-./scripts/build.sh --all
+make build-all
 ```
 
 The equivalent manual build step is:
