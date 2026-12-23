@@ -50,5 +50,6 @@ next-env.d.ts
 # build outputs
 /bin/
 *.exe
+/scripts/
 /web/node_modules/
 /web/dist/
