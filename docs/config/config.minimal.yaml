@@ -1,6 +1,6 @@
 # Minimal configuration
 # All omitted options use their built-in defaults; 
-# See config.yaml for the full reference.
+# See https://github.com/n24labs/ffmpeg-remote-transcoder/blob/main/config.yaml for the full reference.
 
 # HTTP listen address
 host: 0.0.0.0
