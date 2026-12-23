@@ -126,11 +126,11 @@ email:
   # message：人类可读文本；json：结构化 JSON，便于程序处理
   format: message
   # SMTP 服务器地址，可带端口（如 smtp.qq.com:465）
-  # 未指定端口时默认使用 587（STARTTLS）；465 端口使用隐式 TLS
+  # 未指定端口时默认使用 587（STARTTLS）
   smtp_server: ''
   # 发件邮箱
   mail: 'xxxxx'
-  # 邮箱密码或授权码
+  # 邮箱密码
   password: 'xxxxx'
   # 收件人邮箱列表
   recipient:
@@ -139,5 +139,5 @@ email:
     - 'xxx@mail.com'
 
 # optional
-# TODO: Telegram 通知（预留扩展）
+# TODO: Telegram Bot
 telegram_bot:
