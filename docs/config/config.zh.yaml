@@ -1,0 +1,145 @@
+# required
+host: 0.0.0.0
+port: 8611
+
+# 配置项命名约定：
+# enable-* 前缀表示需要显式启用（true），默认禁用（false）
+# disable-* 前缀表示需要显式禁用（true），默认启用（false）
+
+# optional
+# 启用 HTTP Basic Auth 保护 WebUI / API / WebSocket
+# 默认禁用（false），需要显式启用（true）
+auth:
+  enable: false
+  username:
+  password:
+
+# optional
+# 工作目录：存放 SQLite 数据库（transcoder.db）和上传临时文件（tmp/）
+# 留空或省略时默认为 ./workspace（相对本配置文件所在目录）
+workspace: ./workspace
+
+# optional
+# 新建任务时文件/目录选择器的初始路径（绝对路径；相对路径以配置文件所在目录为基准）
+# 留空或省略则从文件系统根目录开始
+initial-select-path: ''
+
+# optional
+# 最大并行 File Job 数量（不是 Task 数量）
+max-job: 1
+
+# optional
+# 单个 File Job 出错时是否停止整个批次
+# 默认启用（false），即 job 出错会跳过错误继续执行后续任务
+# 需要显式禁用（true）才会在 job 出错时立刻停止
+disable-skip-error-job: false
+
+# optional
+# 转码成功后自动隐藏（移除）已完成任务
+# 默认禁用（false），需要显式启用（true）才会自动隐藏；false 时保留已完成任务直到手动 Clear
+enable-auto-hide-completed-tasks: false
+
+# optional
+# 取消任务时是否也重置已完成的 Job
+# 默认禁用（false），取消只重置未开始、进行中和失败的 Job，已完成的 Job 保留
+# 设为 true 后，取消会把所有 Job（含已完成）重置为 queued，任务从头重跑
+# 注意：重置已完成的 Job 时会删除其本地转码输出文件
+enable-reset-completed-jobs-on-cancel: false
+
+# optional
+# 转码成功后上传到云端
+upload:
+  # 默认禁用（false），需要显式启用（true）
+  enable: false
+  # 上传工具：rclone | aliyunpan
+  tool: rclone
+  # 上传前先使用 7z 归档加密
+  # 默认禁用（false），需要显式启用（true）
+  enable-encrypt-upload: false
+  # 上传成功后删除原始文件
+  # 默认禁用（false），需要显式启用（true）
+  enable-delete-original-file: false
+  # 上传成功后删除转码文件
+  # 默认启用（false），即上传成功后自动删除转码文件
+  # 需要显式禁用（true）才会保留转码文件
+  disable-delete-transcoded-file: false
+
+# required
+ffmpeg:
+  # ffmpeg/ffprobe 所在目录；留空则使用环境变量 PATH 中的命令
+  install-path: ''
+  # 命令模板文件路径（相对路径以本配置文件所在目录为基准）
+  command-template-file: './tmpl.yaml'
+
+# optional
+# rclone 是第三方项目，项目地址：https://rclone.org
+rclone:
+  # rclone 远端目录，例如 onedrive:/temp
+  remote-dir: onedrive:/temp
+
+# optional
+# aliyunpan 是第三方项目，项目地址：https://github.com/tickstep/aliyunpan
+aliyunpan:
+  # aliyunpan 已登录账号的 UID
+  uid: 'xxxxxxxxxxxxxxxxxxxxx'
+  # 目标网盘 ID（备份盘 / 资源库）
+  drive-id: 'xxxx'
+  # 上传到网盘的目标目录
+  remote-dir: '/temp'
+
+# optional
+# 7-Zip 是第三方项目，项目地址：https://www.7-zip.org/
+7z:
+  # 归档密码
+  password: 'xxxxxxx'
+  # 分卷大小，单位 MB；0 表示不分卷
+  volume-size: 4000
+  # 使用随机生成的归档名（24 位小写字母和数字）
+  # 默认禁用（false），需要显式启用（true）
+  enable-random-name: false
+  # 加密归档内的文件名
+  # 默认禁用（false），需要显式启用（true）
+  enable-encrypt-filename: false
+  # 只进行打包，不压缩（-mx0）
+  # 默认启用（false），即只打包不压缩
+  # 需要显式禁用（true）才会使用 7z 默认压缩等级
+  disable-only-archive: false
+  # 生成转码文件的 sha256 校验文件，并和转码文件一起打包
+  # 默认禁用（false），需要显式启用（true）
+  enable-generate-checksum-file: false
+
+# optional
+# 通知设置：任务结束或整批完成后发送通知
+notify:
+  # 默认禁用（false），需要显式启用（true）
+  enable: false
+  # 通知渠道列表，目前支持：email
+  channel:
+    - 'email'
+
+# optional
+# 邮件通知设置（notify.enable 为 true 且 channel 包含 email 时生效）
+email:
+  # 发送模式：batch | per-task
+  # 默认 batch：每批任务全部结束后汇总发送一封邮件
+  # per-task：每个任务结束时单独发送一封邮件
+  mode: batch
+  # 邮件内容格式：message | json
+  # message：人类可读文本；json：结构化 JSON，便于程序处理
+  format: message
+  # SMTP 服务器地址，可带端口（如 smtp.gmail.com:465）
+  # 未指定端口时默认使用 587（STARTTLS）
+  smtp_server: ''
+  # 发件邮箱
+  mail: 'xxxxx'
+  # 邮箱密码
+  password: 'xxxxx'
+  # 收件人邮箱列表
+  recipient:
+    - 'xxx@mail.com'
+    - 'xxx@mail.com'
+    - 'xxx@mail.com'
+
+# optional
+# TODO: Telegram Bot
+telegram_bot:

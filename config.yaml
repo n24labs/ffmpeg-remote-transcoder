@@ -2,137 +2,139 @@
 host: 0.0.0.0
 port: 8611
 
-# 配置项命名约定：
-# enable-* 前缀表示需要显式启用（true），默认禁用（false）
-# disable-* 前缀表示需要显式禁用（true），默认启用（false）
+# Configuration key naming convention:
+# enable-* keys are opt-in: must be explicitly enabled (true), disabled by default (false)
+# disable-* keys are opt-out: must be explicitly disabled (true), enabled by default (false)
 
 # optional
-# 启用 HTTP Basic Auth 保护 WebUI / API / WebSocket
-# 默认禁用（false），需要显式启用（true）
+# Protect the WebUI / API / WebSocket with HTTP Basic Auth
+# Disabled by default (false); set to true to enable
 auth:
   enable: false
   username:
   password:
 
 # optional
-# 工作目录：存放 SQLite 数据库（transcoder.db）和上传临时文件（tmp/）
-# 留空或省略时默认为 ./workspace（相对本配置文件所在目录）
+# Workspace directory: stores the SQLite database (transcoder.db) and upload temp files (tmp/)
+# Defaults to ./workspace (relative to the directory containing this config file) when empty or omitted
 workspace: ./workspace
 
 # optional
-# 新建任务时文件/目录选择器的初始路径（绝对路径；相对路径以配置文件所在目录为基准）
-# 留空或省略则从文件系统根目录开始
+# Initial directory for the file/folder picker when creating a new task (absolute path; relative paths are resolved against the config file directory)
+# Starts from the filesystem root when empty or omitted
 initial-select-path: ''
 
 # optional
-# 最大并行 File Job 数量（不是 Task 数量）
+# Maximum number of concurrently running File Jobs (not Tasks)
 max-job: 1
 
 # optional
-# 单个 File Job 出错时是否停止整个批次
-# 默认启用（false），即 job 出错会跳过错误继续执行后续任务
-# 需要显式禁用（true）才会在 job 出错时立刻停止
+# Whether to stop the whole batch when a single File Job fails
+# Enabled by default (false): failed jobs are skipped and the remaining jobs continue
+# Set to true to explicitly disable skipping and stop immediately on the first failed job
 disable-skip-error-job: false
 
 # optional
-# 转码成功后自动隐藏（移除）已完成任务
-# 默认禁用（false），需要显式启用（true）才会自动隐藏；false 时保留已完成任务直到手动 Clear
+# Automatically hide (remove) completed tasks after transcoding succeeds
+# Disabled by default (false); set to true to enable, otherwise completed tasks stay until manually cleared
 enable-auto-hide-completed-tasks: false
 
 # optional
-# 取消任务时是否也重置已完成的 Job
-# 默认禁用（false），取消只重置未开始、进行中和失败的 Job，已完成的 Job 保留
-# 设为 true 后，取消会把所有 Job（含已完成）重置为 queued，任务从头重跑
-# 注意：重置已完成的 Job 时会删除其本地转码输出文件
+# Whether to also reset completed Jobs when cancelling a task
+# Disabled by default (false): cancel resets only queued, running and failed Jobs; completed Jobs are kept
+# When true: cancel resets all Jobs (including completed) to queued so the task restarts from scratch
+# Note: resetting a completed Job deletes its local transcoded output file
 enable-reset-completed-jobs-on-cancel: false
 
 # optional
-# 转码成功后上传到云端
+# Upload transcoded files to the cloud
 upload:
-  # 默认禁用（false），需要显式启用（true）
+  # Disabled by default (false); set to true to enable
   enable: false
-  # 上传工具：rclone | aliyunpan
+  # Upload tool: rclone | aliyunpan
   tool: rclone
-  # 上传前先使用 7z 归档加密
-  # 默认禁用（false），需要显式启用（true）
+  # Archive and encrypt with 7z before uploading
+  # Disabled by default (false); set to true to enable
   enable-encrypt-upload: false
-  # 上传成功后删除原始文件
-  # 默认禁用（false），需要显式启用（true）
+  # Delete the original input file after a successful upload
+  # Disabled by default (false); set to true to enable
   enable-delete-original-file: false
-  # 上传成功后保留转码文件
-  # 默认启用（false），即上传成功后自动删除转码文件
-  # 需要显式禁用（true）才会保留转码文件
+  # Delete the transcoded file after a successful upload
+  # Enabled by default (false): the transcoded file is deleted after a successful upload
+  # Set to true to explicitly disable deletion and keep the transcoded file
   disable-delete-transcoded-file: false
 
 # required
 ffmpeg:
-  # ffmpeg/ffprobe 所在目录；留空则使用环境变量 PATH 中的命令
+  # Directory containing ffmpeg/ffprobe; leave empty to use commands from PATH
   install-path: ''
-  # 命令模板文件路径（相对路径以本配置文件所在目录为基准）
+  # Command template file path (relative paths are resolved against the config file directory)
   command-template-file: './tmpl.yaml'
 
 # optional
+# rclone is a third-party project: https://rclone.org
 rclone:
-  # rclone 远端目录，例如 onedrive:/temp
+  # rclone remote directory, e.g. onedrive:/temp
   remote-dir: onedrive:/temp
 
 # optional
-# https://github.com/tickstep/aliyunpan
+# aliyunpan is a third-party project: https://github.com/tickstep/aliyunpan
 aliyunpan:
-  # aliyunpan 已登录账号的 UID
+  # UID of the logged-in aliyunpan account
   uid: 'xxxxxxxxxxxxxxxxxxxxx'
-  # 目标网盘 ID（备份盘 / 资源库）
+  # Target drive ID (backup drive / resource library)
   drive-id: 'xxxx'
-  # 上传到网盘的目标目录
+  # Target directory on the cloud drive
   remote-dir: '/temp'
 
 # optional
+# 7-Zip is a third-party project: https://www.7-zip.org/
 7z:
-  # 归档密码
+  # Archive password
   password: 'xxxxxxx'
-  # 分卷大小，单位 MB；0 表示不分卷
+  # Volume size in MB; 0 means no splitting
   volume-size: 4000
-  # 使用随机生成的归档名（24 位小写字母和数字）
-  # 默认禁用（false），需要显式启用（true）
+  # Use a randomly generated archive name (24 lowercase letters and digits)
+  # Disabled by default (false); set to true to enable
   enable-random-name: false
-  # 加密归档内的文件名
-  # 默认禁用（false），需要显式启用（true）
+  # Encrypt file names inside the archive
+  # Disabled by default (false); set to true to enable
   enable-encrypt-filename: false
-  # 只进行打包，不压缩（-mx0）
-  # 默认启用（false），即只打包不压缩
-  # 需要显式禁用（true）才会使用 7z 默认压缩等级
+  # Only pack without compression (-mx0)
+  # Enabled by default (false): files are packed without compression
+  # Set to true to explicitly disable and use the 7z default compression level
   disable-only-archive: false
-  # 生成转码文件的 sha256 校验文件，并和转码文件一起打包
-  # 默认禁用（false），需要显式启用（true）
+  # Generate a sha256 checksum file for the transcoded file and pack it together
+  # Disabled by default (false); set to true to enable
   enable-generate-checksum-file: false
 
 # optional
-# 通知设置：任务结束或整批完成后发送通知
+# Notifications: send when a task finishes or the whole batch completes
 notify:
-  # 默认禁用（false），需要显式启用（true）
+  # Disabled by default (false); set to true to enable
   enable: false
-  # 通知渠道列表，目前支持：email
+  # Notification channels; currently supported: email
   channel:
     - 'email'
 
 # optional
-# 邮件通知设置（notify.enable 为 true 且 channel 包含 email 时生效）
+# Email notification settings (used when notify.enable is true and channel includes email)
 email:
-  # 发送模式：batch | per-task
-  # 默认 batch：每批任务全部结束后汇总发送一封邮件
-  # per-task：每个任务结束时单独发送一封邮件
+  # Sending mode: batch | per-task
+  # Default batch: send one summary email after all tasks in the batch finish
+  # per-task: send one email for each task when it finishes
   mode: batch
-  # 邮件内容格式：message | json
-  # message：人类可读文本；json：结构化 JSON，便于程序处理
+  # Email body format: message | json
+  # message: human-readable text; json: structured JSON for programmatic processing
   format: message
-  # SMTP 服务器地址，可带端口（如 smtp.qq.com:465）
-  # 未指定端口时默认使用 587（STARTTLS）
+  # SMTP server address, optionally with port (e.g. smtp.gmail.com:465)
+  # Defaults to port 587 (STARTTLS) when no port is specified
   smtp_server: ''
-  # 发件邮箱
+  # Sender mailbox
   mail: 'xxxxx'
-  # 邮箱密码
+  # Mailbox password
   password: 'xxxxx'
-  # 收件人邮箱列表
+  # Recipient email list
   recipient:
     - 'xxx@mail.com'
     - 'xxx@mail.com'

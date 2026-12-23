@@ -1,0 +1,47 @@
+# Example template file. 
+# Adjust it as needed.
+
+- name: H.264 Compression
+  type: folder
+  input-file-suffix-filter: ['.mp4', '.mov', '.avi', '.mkv']
+  outfile-file-suffix: -compressed.mp4
+  command-template:
+    - 'ffmpeg -y'
+    - '-i ${INPUTFILE}'
+    - '-map 0:v:0'
+    - '-map 0:a?'
+    - '-map_metadata 0'
+    - '-c:v libx264'
+    - '-preset medium'
+    - '-crf 23'
+    - '-pix_fmt yuv420p'
+    - '-c:a aac'
+    - '-b:a 192k'
+    - '-movflags +faststart'
+    - '${OUTFILE}'
+
+- name: MP4 Remux
+  type: folder
+  input-file-suffix-filter: ['.mkv', '.mov']
+  outfile-file-suffix: .mp4
+  command-template:
+    - 'ffmpeg -y'
+    - '-i ${INPUTFILE}'
+    - '-map 0:v?'
+    - '-map 0:a?'
+    - '-map_metadata 0'
+    - '-c copy'
+    - '-movflags +faststart'
+    - '${OUTFILE}'
+
+- name: Extract Audio (Copy)
+  type: folder
+  input-file-suffix-filter: ['.mp4', '.mov', '.mkv']
+  outfile-file-suffix: .m4a
+  command-template:
+    - 'ffmpeg -y'
+    - '-i ${INPUTFILE}'
+    - '-map 0:a:0'
+    - '-vn'
+    - '-c:a copy'
+    - '${OUTFILE}'

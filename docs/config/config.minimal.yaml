@@ -1,0 +1,13 @@
+# Minimal configuration
+# All omitted options use their built-in defaults; 
+# See config.yaml for the full reference.
+
+# HTTP listen address
+host: 0.0.0.0
+port: 8611
+
+# required
+ffmpeg:
+  # Command template file path (relative to this config file; 
+  # copy tmpl.example.yaml to tmpl.yaml next to this file)
+  command-template-file: './tmpl.yaml'
