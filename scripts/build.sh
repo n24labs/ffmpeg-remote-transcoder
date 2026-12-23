@@ -17,7 +17,6 @@ if [[ "${1:-}" == "--all" ]]; then
   echo "==> Building binaries for windows/linux/macos (base_url_path=${BASE_URL_PATH})"
   GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" -o "${OUT_DIR}/${APP}-windows-amd64.exe" .
   GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" -o "${OUT_DIR}/${APP}-linux-amd64" .
-  GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" -o "${OUT_DIR}/${APP}-darwin-amd64" .
   GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "$LDFLAGS" -o "${OUT_DIR}/${APP}-darwin-arm64" .
 else
   ext=""
