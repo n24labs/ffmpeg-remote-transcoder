@@ -24,8 +24,8 @@ define PACKAGE
 	mkdir -p $(RELEASE_DIR)/.stage/docs
 	cp build/$(APP)-$(1)$(2) $(RELEASE_DIR)/.stage/
 	cp LICENSE $(RELEASE_DIR)/.stage/LICENSE
-	cp docs/config/config.minimal.yaml $(RELEASE_DIR)/.stage/config.yaml
-	cp docs/config/tmpl.empty.yaml $(RELEASE_DIR)/.stage/tmpl.yaml
+	cp resources/release-attachment.config.minimal.yaml $(RELEASE_DIR)/.stage/config.yaml
+	cp resources/release-attachment.config.empty.yaml $(RELEASE_DIR)/.stage/tmpl.yaml
 	cp example.config.yaml example.tmpl.yaml $(RELEASE_DIR)/.stage/docs/
 	cp docs/AGENTS.md $(RELEASE_DIR)/.stage/AGENTS.md
 	rm -f $(RELEASE_DIR)/$(APP)-$(1).zip
