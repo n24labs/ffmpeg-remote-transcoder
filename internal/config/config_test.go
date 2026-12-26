@@ -121,6 +121,24 @@ func TestLoadRequiresCommandTemplateFile(t *testing.T) {
 	}
 }
 
+func TestLoadVapourSynthSource(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := writeConfig(t, dir, "vapour-synth:\n  source: ' UV '\nffmpeg:\n  command-template-file: tmpl.yaml\n")
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.VapourSynth.Source != "uv" {
+		t.Fatalf("VapourSynth.Source = %q, want uv", cfg.VapourSynth.Source)
+	}
+
+	cfgPath = writeConfig(t, dir, "vapour-synth:\n  source: 'portable'\nffmpeg:\n  command-template-file: tmpl.yaml\n")
+	_, err = Load(cfgPath)
+	if err == nil || !strings.Contains(err.Error(), `vapour-synth.source must be empty or "uv"`) {
+		t.Fatalf("Load error = %v, want vapour-synth.source validation error", err)
+	}
+}
+
 func TestLoadInitialSelectPathRelativeToWorkspaceMustExist(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := writeConfig(t, dir, `workspace: './ws'

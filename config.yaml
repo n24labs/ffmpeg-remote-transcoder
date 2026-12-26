@@ -76,6 +76,13 @@ ffmpeg:
   command-template-file: './tmpl.yaml'
 
 # optional
+# VapourSynth integration (only used by templates that define vspipe)
+vapour-synth:
+  # Leave empty or omit to run vspipe from PATH
+  # Set to 'uv' to run `uv run vspipe ...` with the workspace as working directory
+  source: 'uv' # uv
+
+# optional
 # rclone is a third-party project: https://rclone.org
 rclone:
   # rclone remote directory, e.g. onedrive:/temp

@@ -76,6 +76,13 @@ ffmpeg:
   command-template-file: '../tmpl.yaml'
 
 # optional
+# VapourSynth 集成（仅模板配置了 vspipe 时使用）
+vapour-synth:
+  # 留空或者不写，使用 PATH 中的 vspipe
+  # uv 会在 workspace 中执行 uv run vspipe xxx
+  source: 'uv' # uv
+
+# optional
 # rclone 是第三方项目，项目地址：https://rclone.org
 rclone:
   # rclone 远端目录，例如 onedrive:/temp

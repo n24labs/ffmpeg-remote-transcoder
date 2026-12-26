@@ -16,18 +16,26 @@ const (
 	TypeFolder = "folder"
 	TypeFile   = "file"
 
-	PlaceholderInput  = "${INPUTFILE}"
-	PlaceholderOutput = "${OUTFILE}"
+	PlaceholderInput           = "${INPUTFILE}"
+	PlaceholderInputFromVSPipe = "${INPUT_FROM_VSPIPE}"
+	PlaceholderOutput          = "${OUTFILE}"
 )
 
 var allowedOutputExt = []string{".mp4", ".mkv", ".webm", ".mov"}
 
+type VSPipeConfig struct {
+	// Script is the VapourSynth script path. After Load it is an absolute path:
+	// relative values are resolved against the workspace.
+	Script string `yaml:"script"`
+}
+
 type Template struct {
-	Name                  string   `yaml:"name"`
-	Type                  string   `yaml:"type"`
-	InputFileSuffixFilter []string `yaml:"input-file-suffix-filter"`
-	OutfileFileSuffix     string   `yaml:"outfile-file-suffix"`
-	CommandTemplate       []string `yaml:"command-template"`
+	Name                  string        `yaml:"name"`
+	Type                  string        `yaml:"type"`
+	InputFileSuffixFilter []string      `yaml:"input-file-suffix-filter"`
+	OutfileFileSuffix     string        `yaml:"outfile-file-suffix"`
+	VSPipe                *VSPipeConfig `yaml:"vspipe"`
+	CommandTemplate       []string      `yaml:"command-template"`
 
 	tokens []string
 }
@@ -37,7 +45,9 @@ type Set struct {
 	byName map[string]*Template
 }
 
-func Load(path string) (*Set, error) {
+// Load parses the template file. workspace is used to resolve relative vspipe
+// script paths.
+func Load(path, workspace string) (*Set, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read templates: %w", err)
@@ -53,7 +63,7 @@ func Load(path string) (*Set, error) {
 
 	set := &Set{byName: make(map[string]*Template, len(list))}
 	for i, t := range list {
-		if err := t.prepare(); err != nil {
+		if err := t.prepare(workspace); err != nil {
 			return nil, fmt.Errorf("template[%d] (%s): %w", i, t.Name, err)
 		}
 		if _, exists := set.byName[t.Name]; exists {
@@ -65,7 +75,7 @@ func Load(path string) (*Set, error) {
 	return set, nil
 }
 
-func (t *Template) prepare() error {
+func (t *Template) prepare(workspace string) error {
 	t.Name = strings.TrimSpace(t.Name)
 	if t.Name == "" {
 		return errors.New("name must not be empty")
@@ -112,6 +122,34 @@ func (t *Template) prepare() error {
 	}) {
 		return fmt.Errorf("command-template must contain %s", PlaceholderOutput)
 	}
+
+	hasVSPipeInput := slices.ContainsFunc(tokens, func(s string) bool {
+		return strings.Contains(s, PlaceholderInputFromVSPipe)
+	})
+	if t.VSPipe != nil {
+		script := strings.TrimSpace(t.VSPipe.Script)
+		if script == "" {
+			return errors.New("vspipe.script must not be empty")
+		}
+		if !filepath.IsAbs(script) {
+			script = filepath.Join(workspace, script)
+		}
+		script = filepath.Clean(script)
+		info, err := os.Stat(script)
+		if err != nil {
+			return fmt.Errorf("vspipe.script %q: %w", script, err)
+		}
+		if info.IsDir() {
+			return fmt.Errorf("vspipe.script %q is a directory, want a file", script)
+		}
+		t.VSPipe.Script = script
+		if !hasVSPipeInput {
+			return fmt.Errorf("command-template must contain %s when vspipe is configured", PlaceholderInputFromVSPipe)
+		}
+	} else if hasVSPipeInput {
+		return fmt.Errorf("command-template uses %s but vspipe is not configured", PlaceholderInputFromVSPipe)
+	}
+
 	t.tokens = tokens
 	return nil
 }
@@ -127,8 +165,15 @@ func (t *Template) BuildCommand(ffmpegBin, input, output string) []string {
 			args = append(args, "-progress", "pipe:1", "-nostats", "-stats_period", "0.5")
 			injected = true
 		}
-		// Templates write the input placeholder on its own line (without "-i"),
-		// while some may explicitly write "-i ${INPUTFILE}". Support both.
+		// Templates write input placeholders on their own lines (without "-i"),
+		// while some may explicitly write "-i <placeholder>". Support both.
+		if tok == PlaceholderInputFromVSPipe {
+			if len(args) == 0 || args[len(args)-1] != "-i" {
+				args = append(args, "-i")
+			}
+			args = append(args, "-")
+			continue
+		}
 		if tok == PlaceholderInput {
 			if len(args) == 0 || args[len(args)-1] != "-i" {
 				args = append(args, "-i")
@@ -137,6 +182,7 @@ func (t *Template) BuildCommand(ffmpegBin, input, output string) []string {
 			continue
 		}
 		v := strings.ReplaceAll(tok, PlaceholderInput, input)
+		v = strings.ReplaceAll(v, PlaceholderInputFromVSPipe, "-")
 		v = strings.ReplaceAll(v, PlaceholderOutput, output)
 		if len(args) == 0 && strings.EqualFold(v, "ffmpeg") {
 			v = ffmpegBin
@@ -144,6 +190,15 @@ func (t *Template) BuildCommand(ffmpegBin, input, output string) []string {
 		args = append(args, v)
 	}
 	return args
+}
+
+// VSPipeArgs returns the vspipe argv (excluding the executable name) used to
+// decode input for a template with a configured vspipe script.
+func (t *Template) VSPipeArgs(input string) []string {
+	if t.VSPipe == nil {
+		return nil
+	}
+	return []string{"-c", "y4m", "--arg", "input_file=" + input, t.VSPipe.Script, "-"}
 }
 
 // MatchesSuffix reports whether name has one of the folder template's input suffixes.

@@ -51,16 +51,16 @@ func run(configPath string) error {
 	if err != nil {
 		return err
 	}
-	templates, err := template.Load(cfg.FFmpeg.CommandTemplateFile)
+	if err := os.MkdirAll(cfg.Workspace, 0o755); err != nil {
+		return fmt.Errorf("create workspace: %w", err)
+	}
+	templates, err := template.Load(cfg.FFmpeg.CommandTemplateFile, cfg.Workspace)
 	if err != nil {
 		return err
 	}
 	tools, err := ffmpeg.Resolve(cfg.FFmpeg.InstallPath)
 	if err != nil {
 		return err
-	}
-	if err := os.MkdirAll(cfg.Workspace, 0o755); err != nil {
-		return fmt.Errorf("create workspace: %w", err)
 	}
 	st, err := store.Open(filepath.Join(cfg.Workspace, "transcoder.db"))
 	if err != nil {

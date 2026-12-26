@@ -41,11 +41,12 @@ type Config struct {
 	// (default) only resets unfinished jobs and keeps completed ones.
 	EnableResetCompletedJobsOnCancel bool `yaml:"enable-reset-completed-jobs-on-cancel"`
 
-	Upload    UploadConfig    `yaml:"upload"`
-	FFmpeg    FFmpegConfig    `yaml:"ffmpeg"`
-	Rclone    RcloneConfig    `yaml:"rclone"`
-	Aliyunpan AliyunpanConfig `yaml:"aliyunpan"`
-	SevenZip  SevenZipConfig  `yaml:"7z"`
+	Upload      UploadConfig      `yaml:"upload"`
+	FFmpeg      FFmpegConfig      `yaml:"ffmpeg"`
+	VapourSynth VapourSynthConfig `yaml:"vapour-synth"`
+	Rclone      RcloneConfig      `yaml:"rclone"`
+	Aliyunpan   AliyunpanConfig   `yaml:"aliyunpan"`
+	SevenZip    SevenZipConfig    `yaml:"7z"`
 
 	Notify NotifyConfig `yaml:"notify"`
 	Email  EmailConfig  `yaml:"email"`
@@ -72,6 +73,12 @@ type UploadConfig struct {
 type FFmpegConfig struct {
 	InstallPath         string `yaml:"install-path"`
 	CommandTemplateFile string `yaml:"command-template-file"`
+}
+
+type VapourSynthConfig struct {
+	// Source selects how vspipe is started: empty runs vspipe from PATH,
+	// "uv" runs "uv run vspipe" with the workspace as working directory.
+	Source string `yaml:"source"`
 }
 
 type RcloneConfig struct {
@@ -158,6 +165,7 @@ func Load(path string) (*Config, error) {
 	if cfg.Email.Format == "" {
 		cfg.Email.Format = "message"
 	}
+	cfg.VapourSynth.Source = strings.ToLower(strings.TrimSpace(cfg.VapourSynth.Source))
 
 	// Remaining paths: empty stays empty; absolute or relative to workspace.
 	if p := strings.TrimSpace(cfg.InitialSelectPath); p != "" {
@@ -214,6 +222,11 @@ func (c *Config) validate() error {
 	}
 	if strings.TrimSpace(c.FFmpeg.CommandTemplateFile) == "" {
 		return errors.New("ffmpeg.command-template-file must not be empty")
+	}
+	switch c.VapourSynth.Source {
+	case "", "uv":
+	default:
+		return fmt.Errorf("vapour-synth.source must be empty or %q, got %q", "uv", c.VapourSynth.Source)
 	}
 	if c.SevenZip.EnableEncryptFilename && c.SevenZip.Password == "" {
 		return errors.New("7z.password must be set when 7z.enable-encrypt-filename is true")

@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -85,13 +87,38 @@ func ProbeDuration(ctx context.Context, tools *Tools, input string) (float64, er
 	return duration, nil
 }
 
+// Producer describes a helper command (vspipe) whose stdout is piped into
+// ffmpeg's stdin.
+type Producer struct {
+	Binary string
+	Args   []string
+	Dir    string
+}
+
 // RunTranscode runs ffmpeg (args[0] is the binary) and reports progress parsed
 // from -progress pipe:1.
 func RunTranscode(ctx context.Context, args []string, duration float64, onProgress func(Progress)) error {
+	return runTranscode(ctx, nil, args, duration, onProgress)
+}
+
+// RunTranscodeWithProducer runs producer and pipes its stdout into ffmpeg's
+// stdin, reporting progress parsed from ffmpeg's -progress pipe:1.
+func RunTranscodeWithProducer(ctx context.Context, producer Producer, args []string, duration float64, onProgress func(Progress)) error {
+	return runTranscode(ctx, &producer, args, duration, onProgress)
+}
+
+func runTranscode(ctx context.Context, producer *Producer, args []string, duration float64, onProgress func(Progress)) error {
 	if len(args) == 0 {
 		return errors.New("empty ffmpeg command")
 	}
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	if producer != nil && producer.Binary == "" {
+		return errors.New("empty producer command")
+	}
+
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	cmd := exec.CommandContext(runCtx, args[0], args[1:]...)
 	cmd.WaitDelay = 5 * time.Second
 
 	stdout, err := cmd.StdoutPipe()
@@ -102,19 +129,63 @@ func RunTranscode(ctx context.Context, args []string, duration float64, onProgre
 	if err != nil {
 		return fmt.Errorf("create stderr pipe: %w", err)
 	}
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start ffmpeg: %w", err)
+
+	var (
+		prod       *exec.Cmd
+		prodStderr io.ReadCloser
+		dataRead   *os.File
+		dataWrite  *os.File
+	)
+	if producer != nil {
+		prod = exec.CommandContext(runCtx, producer.Binary, producer.Args...)
+		prod.Dir = producer.Dir
+		prod.WaitDelay = 5 * time.Second
+
+		prodStderr, err = prod.StderrPipe()
+		if err != nil {
+			return fmt.Errorf("create vspipe stderr pipe: %w", err)
+		}
+		dataRead, dataWrite, err = os.Pipe()
+		if err != nil {
+			return fmt.Errorf("create vspipe pipe: %w", err)
+		}
+		prod.Stdout = dataWrite
+		cmd.Stdin = dataRead
 	}
 
 	startTime := time.Now()
 	var stderrTail lineTail
-	var wg sync.WaitGroup
-	wg.Go(func() {
-		scanner := bufio.NewScanner(stderr)
-		scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-		for scanner.Scan() {
-			stderrTail.add(scanner.Text())
+	var stderrWG sync.WaitGroup
+	var prodStderrTail lineTail
+	var prodStderrWG sync.WaitGroup
+
+	if prod != nil {
+		if err := prod.Start(); err != nil {
+			_ = dataRead.Close()
+			_ = dataWrite.Close()
+			return fmt.Errorf("start vspipe: %w", err)
 		}
+		_ = dataWrite.Close()
+		prodStderrWG.Go(func() {
+			scanLines(prodStderr, prodStderrTail.add)
+		})
+	}
+
+	if err := cmd.Start(); err != nil {
+		if prod != nil {
+			_ = dataRead.Close()
+			cancel()
+			prodStderrWG.Wait()
+			_ = prod.Wait()
+		}
+		return fmt.Errorf("start ffmpeg: %w", err)
+	}
+	if dataRead != nil {
+		_ = dataRead.Close()
+	}
+
+	stderrWG.Go(func() {
+		scanLines(stderr, stderrTail.add)
 	})
 
 	var currentTime float64
@@ -165,23 +236,57 @@ func RunTranscode(ctx context.Context, args []string, duration float64, onProgre
 		}
 	}
 
-	wg.Wait()
+	stderrWG.Wait()
 	waitErr := cmd.Wait()
+
+	var prodWaitErr error
+	if prod != nil {
+		if waitErr != nil && ctx.Err() == nil {
+			cancel()
+		}
+		prodStderrWG.Wait()
+		prodWaitErr = prod.Wait()
+	}
+
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
-	if waitErr != nil {
-		var exitErr *exec.ExitError
-		if errors.As(waitErr, &exitErr) {
-			msg := stderrTail.String()
-			if msg != "" {
-				return fmt.Errorf("ffmpeg failed: %s", msg)
-			}
-			return fmt.Errorf("ffmpeg failed (exit code %d)", exitErr.ExitCode())
-		}
-		return fmt.Errorf("ffmpeg failed: %w", waitErr)
+
+	ffmpegErr := commandError("ffmpeg", waitErr, stderrTail.String())
+	if prod == nil {
+		return ffmpegErr
 	}
-	return nil
+	prodErr := commandError("vspipe", prodWaitErr, prodStderrTail.String())
+	switch {
+	case ffmpegErr == nil:
+		return prodErr
+	case prodErr == nil:
+		return ffmpegErr
+	default:
+		return errors.Join(prodErr, ffmpegErr)
+	}
+}
+
+func scanLines(r io.Reader, add func(string)) {
+	scanner := bufio.NewScanner(r)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for scanner.Scan() {
+		add(scanner.Text())
+	}
+}
+
+func commandError(name string, err error, stderrTail string) error {
+	if err == nil {
+		return nil
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		if msg := strings.TrimSpace(stderrTail); msg != "" {
+			return fmt.Errorf("%s failed: %s", name, msg)
+		}
+		return fmt.Errorf("%s failed (exit code %d)", name, exitErr.ExitCode())
+	}
+	return fmt.Errorf("%s failed: %w", name, err)
 }
 
 type lineTail struct {

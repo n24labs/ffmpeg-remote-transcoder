@@ -603,14 +603,32 @@ func (e *Engine) runJob(ctx context.Context, taskID, jobID string, tmpl *templat
 	e.updateDuration(taskID, jobID, duration)
 
 	args := tmpl.BuildCommand(e.tools.FFmpeg, input, output)
-	err = ffmpeg.RunTranscode(ctx, args, duration, func(p ffmpeg.Progress) {
+	withVSPipe := tmpl.VSPipe != nil
+	var producer ffmpeg.Producer
+	if withVSPipe {
+		producer = ffmpeg.Producer{
+			Binary: "vspipe",
+			Args:   tmpl.VSPipeArgs(input),
+			Dir:    e.cfg.Workspace,
+		}
+		if e.cfg.VapourSynth.Source == "uv" {
+			producer.Binary = "uv"
+			producer.Args = append([]string{"run", "vspipe"}, producer.Args...)
+		}
+	}
+	onProgress := func(p ffmpeg.Progress) {
 		e.updateProgress(taskID, jobID, p)
-	})
+	}
+	if withVSPipe {
+		err = ffmpeg.RunTranscodeWithProducer(ctx, producer, args, duration, onProgress)
+	} else {
+		err = ffmpeg.RunTranscode(ctx, args, duration, onProgress)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			_ = os.Remove(output)
 		} else {
-			result.command = ffmpeg.FormatCommand(args)
+			result.command = formatJobCommand(withVSPipe, producer, args)
 		}
 		result.err = err
 		return
@@ -665,6 +683,15 @@ func (e *Engine) runJob(ctx context.Context, taskID, jobID string, tmpl *templat
 	}
 
 	result.completed = true
+}
+
+func formatJobCommand(withVSPipe bool, producer ffmpeg.Producer, ffmpegArgs []string) string {
+	ffmpegCmd := ffmpeg.FormatCommand(ffmpegArgs)
+	if !withVSPipe {
+		return ffmpegCmd
+	}
+	prodArgs := append([]string{producer.Binary}, producer.Args...)
+	return ffmpeg.FormatCommand(prodArgs) + " | " + ffmpegCmd
 }
 
 func (e *Engine) finishJob(taskID, jobID string, res jobResult) {

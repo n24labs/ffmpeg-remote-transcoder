@@ -63,6 +63,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `upload.disable-delete-transcoded-file` | Default `false` means the transcoded file is deleted after a successful upload; set `true` to keep it. |
 | `ffmpeg.install-path` | Directory containing `ffmpeg`/`ffprobe`; empty uses `PATH`. Absolute or relative to `workspace`. |
 | `ffmpeg.command-template-file` | Required path to the template file. Absolute or relative to `workspace`. |
+| `vapour-synth.source` | Empty (default) runs `vspipe` from `PATH`; `uv` runs `uv run vspipe ...` with `workspace` as working directory. Only used by templates with a `vspipe` section. |
 | `rclone.remote-dir` | rclone upload destination, e.g. `onedrive:/temp`. |
 | `aliyunpan.uid` | UID of the logged-in aliyunpan CLI account to use. |
 | `aliyunpan.drive-id` | Target aliyunpan drive ID (backup drive / resource drive). |
@@ -105,6 +106,35 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 - Output name = input stem + `outfile-file-suffix`, written to the chosen output directory.
 - Folder templates are non-recursive, match suffixes case-insensitively, ignore subdirectories and files that already end with the output suffix.
 
+### VapourSynth templates (`vspipe`)
+
+A template may include an optional `vspipe` section (omit or `null` to disable; presence enables it). VapourSynth, `uv` and plugins are user-managed dependencies; the app never installs or configures them.
+
+```yaml
+- name: vpy
+  type: folder
+  input-file-suffix-filter: ['.mp4', '.mov', '.avi']
+  outfile-file-suffix: -out.mp4
+  vspipe:
+    script: 'script.vpy'   # absolute, or relative to workspace
+  command-template:
+    - 'ffmpeg -y'
+    - '${INPUT_FROM_VSPIPE}'
+    - '${INPUTFILE}'
+    - '-map 0:v:0'
+    - '-map 1:a?'
+    - '-map_metadata 1'
+    - '-c:v libx264'
+    - '-preset ultrafast'
+    - '-c:a copy'
+    - '${OUTFILE}'
+```
+
+- Template load validates: `vspipe.script` must be non-empty and an existing file (relative paths resolve against `workspace`); `${INPUT_FROM_VSPIPE}` is required when `vspipe` is configured and rejected when it is not.
+- Runner pipeline: `[uv run] vspipe -c y4m --arg input_file=<input> <script> - | ffmpeg ...`, with the vspipe/uv process running in `workspace` (both `source: ''` and `source: 'uv'`). `${INPUT_FROM_VSPIPE}` expands to `-i -`; `${INPUTFILE}` remains available as the second input for audio/metadata. Y4M video from stdin is input 0; the original file is input 1.
+- Progress and duration still come from ffmpeg (`-progress pipe:1`) and ffprobe on the original input. VapourSynth script `print()` output goes to stdout and would corrupt the Y4M pipe.
+- On failure, errors from both `vspipe` and `ffmpeg` stderr are reported, and the stored command shows the full `vspipe ... | ffmpeg ...` pipeline.
+
 ## Behaviour
 
 - **Task**: a created job with input path, output directory, template and upload flag. Folder tasks expand into multiple File Jobs at creation.
@@ -114,7 +144,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 - **Cancel**: stops the loop, cancels all currently running File Jobs (transcoding or uploading), deletes their partial/output files and temporary archives, and puts unfinished tasks back into the queue. Already completed File Jobs/Tasks are not revoked. With `enable-reset-completed-jobs-on-cancel: true`, completed File Jobs inside requeued tasks are also reset and their local outputs removed.
 - **Confirmations**: `Pause` and `Cancel` open a confirmation dialog before applying. The dialog explains the exact effects, including whether completed jobs in requeued tasks are reset (`enable-reset-completed-jobs-on-cancel`).
 - **Clear**: removes completed and failed tasks from the Runner area.
-- **Errors**: output conflicts (existing output file) and ffmpeg/probe/upload errors are shown on the task and File Job. When the ffmpeg command itself fails, the File Job also stores and displays the full executed command with a copy button; other error types do not show a command.
+- **Errors**: output conflicts (existing output file) and ffmpeg/probe/upload errors are shown on the task and File Job. When the command itself fails, the File Job also stores and displays the full executed command (including the `vspipe ... | ffmpeg ...` pipeline when vspipe is used) with a copy button; other error types do not show a command.
 - **Persistence**: tasks and File Jobs are stored in SQLite; interrupted jobs are reset to queued on restart.
 
 ## Upload pipeline
