@@ -1,6 +1,6 @@
 # ffmpeg-remote-transcoder
 
-A self-hosted, single-binary web transcoder driven entirely by `config.yaml` and a template file.
+A self-hosted, single-binary web transcoder driven entirely by `config.yaml` (sample: `example.config.yaml`) and a template file (sample: `example.tmpl.yaml`).
 
 - Go backend (REST + WebSocket + SQLite) with an embedded Vite + React + Base UI + Tailwind frontend
 - Dark-only, minimal, English UI
@@ -42,7 +42,7 @@ transcoder -h
 
 Path rules: `workspace` accepts an absolute path or a path relative to the config file directory, and empty/omitted means the config file directory itself. `initial-select-path`, `ffmpeg.install-path` and `ffmpeg.command-template-file` each accept an absolute path or a path relative to the workspace.
 
-## Configuration (`config.yaml`)
+## Configuration (`config.yaml`, sample: `example.config.yaml`)
 
 Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means opt-out (default enabled).
 
@@ -82,7 +82,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `email.mail`, `email.password` | SMTP account and password/auth code (empty password skips AUTH). |
 | `email.recipient` | Recipient email addresses. |
 
-## Templates (`tmpl.yaml`)
+## Templates (`tmpl.yaml`, sample: `example.tmpl.yaml`)
 
 ```yaml
 - name: my-template

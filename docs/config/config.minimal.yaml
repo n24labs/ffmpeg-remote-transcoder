@@ -1,6 +1,6 @@
 # Minimal configuration
 # All omitted options use their built-in defaults; 
-# See https://github.com/n24labs/ffmpeg-remote-transcoder/blob/main/config.yaml for the full reference.
+# See https://github.com/n24labs/ffmpeg-remote-transcoder/blob/main/example.config.yaml for the full reference.
 
 # HTTP listen address
 host: 0.0.0.0
@@ -9,5 +9,5 @@ port: 8611
 # required
 ffmpeg:
   # Command template file path (required; absolute or relative to the workspace,
-  # which defaults to this config file's directory; copy tmpl.example.yaml to tmpl.yaml here)
+  # which defaults to this config file's directory; copy example.tmpl.yaml to tmpl.yaml here)
   command-template-file: './tmpl.yaml'

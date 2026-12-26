@@ -23,10 +23,10 @@ define PACKAGE
 	rm -rf $(RELEASE_DIR)/.stage
 	mkdir -p $(RELEASE_DIR)/.stage
 	cp build/$(APP)-$(1)$(2) $(RELEASE_DIR)/.stage/
-	cp LICENSE tmpl.example.yaml $(RELEASE_DIR)/.stage/
+	cp LICENSE example.tmpl.yaml $(RELEASE_DIR)/.stage/
 	cp docs/config/config.minimal.yaml $(RELEASE_DIR)/.stage/config.minimal.yaml
 	rm -f $(RELEASE_DIR)/$(APP)-$(1).zip
-	(cd $(RELEASE_DIR)/.stage && 7z a -tzip -mx=9 -bso0 -bsp0 "../$(APP)-$(1).zip" "$(APP)-$(1)$(2)" LICENSE tmpl.example.yaml config.minimal.yaml)
+	(cd $(RELEASE_DIR)/.stage && 7z a -tzip -mx=9 -bso0 -bsp0 "../$(APP)-$(1).zip" "$(APP)-$(1)$(2)" LICENSE example.tmpl.yaml config.minimal.yaml)
 	rm -rf $(RELEASE_DIR)/.stage
 endef
 
