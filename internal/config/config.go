@@ -15,11 +15,14 @@ type Config struct {
 	Port int        `yaml:"port"`
 	Auth AuthConfig `yaml:"auth"`
 
-	// Workspace holds temporary files and the SQLite database.
+	// Workspace holds temporary files and the SQLite database. Empty means the
+	// directory containing the config file. Relative paths are resolved against
+	// BaseDir; all other relative paths are resolved against Workspace.
 	Workspace string `yaml:"workspace"`
 
 	// InitialSelectPath is the starting directory for the server-side file/folder
-	// browser. Empty means starting from the filesystem roots.
+	// browser. Empty means starting from the filesystem roots. Relative paths are
+	// resolved against Workspace.
 	InitialSelectPath string `yaml:"initial-select-path"`
 
 	// MaxJob is the maximum number of concurrently running File Jobs.
@@ -47,8 +50,8 @@ type Config struct {
 	Notify NotifyConfig `yaml:"notify"`
 	Email  EmailConfig  `yaml:"email"`
 
-	// BaseDir is the directory containing the config file. Relative paths in the
-	// config are resolved against it.
+	// BaseDir is the directory containing the config file. The workspace and the
+	// relative workspace path are resolved against it.
 	BaseDir string `yaml:"-"`
 }
 
@@ -106,15 +109,11 @@ type EmailConfig struct {
 
 func defaults() Config {
 	return Config{
-		Host:      "0.0.0.0",
-		Port:      8611,
-		Workspace: "./workspace",
-		MaxJob:    1,
+		Host:   "0.0.0.0",
+		Port:   8611,
+		MaxJob: 1,
 		Upload: UploadConfig{
 			Tool: "rclone",
-		},
-		FFmpeg: FFmpegConfig{
-			CommandTemplateFile: "./tmpl.yaml",
 		},
 		SevenZip: SevenZipConfig{
 			VolumeSize: 4000,
@@ -143,9 +142,14 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.BaseDir = filepath.Dir(absPath)
-	if strings.TrimSpace(cfg.Workspace) == "" {
-		cfg.Workspace = "./workspace"
+
+	// workspace: empty -> config directory; absolute or relative to config directory.
+	if ws := strings.TrimSpace(cfg.Workspace); ws == "" {
+		cfg.Workspace = cfg.BaseDir
+	} else {
+		cfg.Workspace = resolvePath(cfg.BaseDir, ws)
 	}
+
 	cfg.Email.Mode = strings.ToLower(strings.TrimSpace(cfg.Email.Mode))
 	if cfg.Email.Mode == "" {
 		cfg.Email.Mode = "batch"
@@ -154,9 +158,23 @@ func Load(path string) (*Config, error) {
 	if cfg.Email.Format == "" {
 		cfg.Email.Format = "message"
 	}
-	cfg.Workspace = resolvePath(cfg.BaseDir, cfg.Workspace)
-	cfg.InitialSelectPath = resolvePath(cfg.BaseDir, cfg.InitialSelectPath)
-	cfg.FFmpeg.CommandTemplateFile = resolvePath(cfg.BaseDir, cfg.FFmpeg.CommandTemplateFile)
+
+	// Remaining paths: empty stays empty; absolute or relative to workspace.
+	if p := strings.TrimSpace(cfg.InitialSelectPath); p != "" {
+		cfg.InitialSelectPath = resolvePath(cfg.Workspace, p)
+	} else {
+		cfg.InitialSelectPath = ""
+	}
+	if p := strings.TrimSpace(cfg.FFmpeg.InstallPath); p != "" {
+		cfg.FFmpeg.InstallPath = resolvePath(cfg.Workspace, p)
+	} else {
+		cfg.FFmpeg.InstallPath = ""
+	}
+	if p := strings.TrimSpace(cfg.FFmpeg.CommandTemplateFile); p != "" {
+		cfg.FFmpeg.CommandTemplateFile = resolvePath(cfg.Workspace, p)
+	} else {
+		cfg.FFmpeg.CommandTemplateFile = ""
+	}
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -194,7 +212,7 @@ func (c *Config) validate() error {
 	default:
 		return fmt.Errorf("unsupported upload.tool: %q", c.Upload.Tool)
 	}
-	if c.FFmpeg.CommandTemplateFile == "" {
+	if strings.TrimSpace(c.FFmpeg.CommandTemplateFile) == "" {
 		return errors.New("ffmpeg.command-template-file must not be empty")
 	}
 	if c.SevenZip.EnableEncryptFilename && c.SevenZip.Password == "" {

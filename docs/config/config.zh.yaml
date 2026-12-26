@@ -16,11 +16,13 @@ auth:
 
 # optional
 # 工作目录：存放 SQLite 数据库（transcoder.db）和上传临时文件（tmp/）
-# 留空或省略时默认为 ./workspace（相对本配置文件所在目录）
+# 留空或省略时使用本配置文件所在目录作为 workspace
+# 支持绝对路径，或者相对于本配置文件所在目录的相对路径
 workspace: ./workspace
 
 # optional
-# 新建任务时文件/目录选择器的初始路径（绝对路径；相对路径以配置文件所在目录为基准）
+# 新建任务时文件/目录选择器的初始路径
+# 支持绝对路径，或者相对于 workspace 的相对路径
 # 留空或省略则从文件系统根目录开始
 initial-select-path: ''
 
@@ -66,10 +68,12 @@ upload:
 
 # required
 ffmpeg:
-  # ffmpeg/ffprobe 所在目录；留空则使用环境变量 PATH 中的命令
+  # ffmpeg/ffprobe 所在目录
+  # 支持绝对路径，或者相对于 workspace 的相对路径；留空则使用环境变量 PATH 中的命令
   install-path: ''
-  # 命令模板文件路径（相对路径以本配置文件所在目录为基准）
-  command-template-file: './tmpl.yaml'
+  # 命令模板文件路径（必填）
+  # 支持绝对路径，或者相对于 workspace 的相对路径
+  command-template-file: '../tmpl.yaml'
 
 # optional
 # rclone 是第三方项目，项目地址：https://rclone.org

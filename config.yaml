@@ -11,18 +11,20 @@ port: 8611
 # Disabled by default (false); set to true to enable
 auth:
   enable: false
-  username:
-  password:
+  username: your-name
+  password: your-password
 
 # optional
 # Workspace directory: stores the SQLite database (transcoder.db) and upload temp files (tmp/)
-# Defaults to ./workspace (relative to the directory containing this config file) when empty or omitted
-workspace: ./workspace
+# Leave empty or omit to use the directory containing this config file as the workspace
+# Accepts an absolute path or a path relative to the config file directory
+workspace: ./
 
 # optional
-# Initial directory for the file/folder picker when creating a new task (absolute path; relative paths are resolved against the config file directory)
+# Initial directory for the file/folder picker when creating a new task
+# Accepts an absolute path or a path relative to the workspace
 # Starts from the filesystem root when empty or omitted
-initial-select-path: ''
+initial-select-path: 'your-select-path'
 
 # optional
 # Maximum number of concurrently running File Jobs (not Tasks)
@@ -66,9 +68,11 @@ upload:
 
 # required
 ffmpeg:
-  # Directory containing ffmpeg/ffprobe; leave empty to use commands from PATH
+  # Directory containing ffmpeg/ffprobe
+  # Accepts an absolute path or a path relative to the workspace; leave empty to use commands from PATH
   install-path: ''
-  # Command template file path (relative paths are resolved against the config file directory)
+  # Command template file path (required)
+  # Accepts an absolute path or a path relative to the workspace
   command-template-file: './tmpl.yaml'
 
 # optional
@@ -81,19 +85,19 @@ rclone:
 # aliyunpan is a third-party project: https://github.com/tickstep/aliyunpan
 aliyunpan:
   # UID of the logged-in aliyunpan account
-  uid: 'xxxxxxxxxxxxxxxxxxxxx'
+  uid: 'your-uid'
   # Target drive ID (backup drive / resource library)
-  drive-id: 'xxxx'
+  drive-id: 'your-drive-id'
   # Target directory on the cloud drive
-  remote-dir: '/temp'
+  remote-dir: 'your-target-directory'
 
 # optional
 # 7-Zip is a third-party project: https://www.7-zip.org/
 7z:
   # Archive password
-  password: 'xxxxxxx'
+  password: 'your-password'
   # Volume size in MB; 0 means no splitting
-  volume-size: 4000
+  volume-size: 4096
   # Use a randomly generated archive name (24 lowercase letters and digits)
   # Disabled by default (false); set to true to enable
   enable-random-name: false
@@ -131,9 +135,9 @@ email:
   # Defaults to port 587 (STARTTLS) when no port is specified
   smtp_server: ''
   # Sender mailbox
-  mail: 'xxxxx'
+  mail: 'your-mail-address'
   # Mailbox password
-  password: 'xxxxx'
+  password: 'your-password'
   # Recipient email list
   recipient:
     - 'xxx@mail.com'

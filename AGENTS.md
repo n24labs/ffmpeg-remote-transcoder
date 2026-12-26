@@ -40,7 +40,7 @@ transcoder -c config.yaml
 transcoder -h
 ```
 
-Relative paths in `config.yaml` (`workspace`, `ffmpeg.command-template-file`) are resolved against the directory containing the config file.
+Path rules: `workspace` accepts an absolute path or a path relative to the config file directory, and empty/omitted means the config file directory itself. `initial-select-path`, `ffmpeg.install-path` and `ffmpeg.command-template-file` each accept an absolute path or a path relative to the workspace.
 
 ## Configuration (`config.yaml`)
 
@@ -50,8 +50,8 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 |---|---|
 | `host`, `port` | HTTP listen address. |
 | `auth.enable` | When true, HTTP Basic Auth protects the UI, API and WebSocket. The browser shows its native login dialog (no custom login page). `username` and `password` must be set. |
-| `workspace` | Working directory for SQLite (`transcoder.db`) and temporary upload files (`tmp/`). Defaults to `./workspace` (relative to the config file directory) when omitted or empty. |
-| `initial-select-path` | Optional initial directory for the server-side file/folder browser (absolute path; relative paths resolve against the config file directory). Empty starts from the filesystem roots. |
+| `workspace` | Working directory for SQLite (`transcoder.db`) and temporary upload files (`tmp/`). Empty or omitted uses the config file directory. Absolute or relative to the config file directory. |
+| `initial-select-path` | Optional initial directory for the server-side file/folder browser. Empty starts from the filesystem roots. Absolute or relative to `workspace`. |
 | `max-job` | Maximum number of concurrently running File Jobs (not Tasks). |
 | `disable-skip-error-job` | `false` (default): a failed File Job does not stop remaining jobs. `true`: stop the whole batch immediately on the first failure. |
 | `enable-auto-hide-completed-tasks` | `false` (default): keep completed tasks until Clear. `true`: successfully completed tasks are hidden/removed automatically. |
@@ -61,8 +61,8 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 | `upload.enable-encrypt-upload` | Pack each transcoded file into a 7z archive before upload. |
 | `upload.enable-delete-original-file` | Delete the original input file after a successful upload. |
 | `upload.disable-delete-transcoded-file` | Default `false` means the transcoded file is deleted after a successful upload; set `true` to keep it. |
-| `ffmpeg.install-path` | Directory containing `ffmpeg`/`ffprobe`; empty uses `PATH`. |
-| `ffmpeg.command-template-file` | Path to the template file. |
+| `ffmpeg.install-path` | Directory containing `ffmpeg`/`ffprobe`; empty uses `PATH`. Absolute or relative to `workspace`. |
+| `ffmpeg.command-template-file` | Required path to the template file. Absolute or relative to `workspace`. |
 | `rclone.remote-dir` | rclone upload destination, e.g. `onedrive:/temp`. |
 | `aliyunpan.uid` | UID of the logged-in aliyunpan CLI account to use. |
 | `aliyunpan.drive-id` | Target aliyunpan drive ID (backup drive / resource drive). |

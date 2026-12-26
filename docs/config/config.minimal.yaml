@@ -8,6 +8,6 @@ port: 8611
 
 # required
 ffmpeg:
-  # Command template file path (relative to this config file; 
-  # copy tmpl.example.yaml to tmpl.yaml next to this file)
+  # Command template file path (required; absolute or relative to the workspace,
+  # which defaults to this config file's directory; copy tmpl.example.yaml to tmpl.yaml here)
   command-template-file: './tmpl.yaml'
