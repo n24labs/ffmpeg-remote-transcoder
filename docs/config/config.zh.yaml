@@ -76,7 +76,8 @@ ffmpeg:
   command-template-file: '../tmpl.yaml'
 
 # optional
-# VapourSynth 集成（仅模板配置了 vspipe 时使用）
+# VapourSynth 是第三方项目，项目地址：https://www.vapoursynth.com/
+# 仅模板配置了 vspipe 时使用
 vapour-synth:
   # 留空或者不写，使用 PATH 中的 vspipe
   # uv 会在 workspace 中执行 uv run vspipe xxx
