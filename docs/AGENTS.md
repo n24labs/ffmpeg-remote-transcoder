@@ -5,13 +5,19 @@ cloud upload, email notifications and VapourSynth (`vspipe`) templates.
 
 ## 1. Run
 
-A release package contains the executable, `LICENSE`, `example.tmpl.yaml` and
-`config.minimal.yaml`.
+A release package contains:
 
-1. Copy `config.minimal.yaml` (or `example.config.yaml` for a fully commented reference) to
-   `config.yaml` and edit it.
-2. Copy `example.tmpl.yaml` to `tmpl.yaml` (or wherever `ffmpeg.command-template-file` points) and
-   define your ffmpeg command templates.
+- the executable
+- `LICENSE`
+- `config.yaml` — minimal configuration to edit
+- `tmpl.yaml` — empty command template file to fill in
+- `docs/example.config.yaml`, `docs/example.tmpl.yaml` — full configuration and template examples
+- `AGENTS.md` — this guide
+
+To run:
+
+1. Edit `config.yaml` for your listen address, workspace and optional upload/notify settings.
+2. Add one or more command templates to `tmpl.yaml` (see `docs/example.tmpl.yaml` for patterns).
 3. Start the server:
 
    ```bash

@@ -21,12 +21,15 @@ build-all: web
 
 define PACKAGE
 	rm -rf $(RELEASE_DIR)/.stage
-	mkdir -p $(RELEASE_DIR)/.stage
+	mkdir -p $(RELEASE_DIR)/.stage/docs
 	cp build/$(APP)-$(1)$(2) $(RELEASE_DIR)/.stage/
-	cp LICENSE example.tmpl.yaml $(RELEASE_DIR)/.stage/
-	cp docs/config/config.minimal.yaml $(RELEASE_DIR)/.stage/config.minimal.yaml
+	cp LICENSE $(RELEASE_DIR)/.stage/LICENSE
+	cp docs/config/config.minimal.yaml $(RELEASE_DIR)/.stage/config.yaml
+	cp docs/config/tmpl.empty.yaml $(RELEASE_DIR)/.stage/tmpl.yaml
+	cp example.config.yaml example.tmpl.yaml $(RELEASE_DIR)/.stage/docs/
+	cp docs/AGENTS.md $(RELEASE_DIR)/.stage/AGENTS.md
 	rm -f $(RELEASE_DIR)/$(APP)-$(1).zip
-	(cd $(RELEASE_DIR)/.stage && 7z a -tzip -mx=9 -bso0 -bsp0 "../$(APP)-$(1).zip" "$(APP)-$(1)$(2)" LICENSE example.tmpl.yaml config.minimal.yaml)
+	(cd $(RELEASE_DIR)/.stage && 7z a -tzip -mx=9 -bso0 -bsp0 "../$(APP)-$(1).zip" "$(APP)-$(1)$(2)" LICENSE config.yaml tmpl.yaml docs AGENTS.md)
 	rm -rf $(RELEASE_DIR)/.stage
 endef
 
