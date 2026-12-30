@@ -34,6 +34,16 @@ const (
 	LoopPaused  = "paused"
 )
 
+// ClearScope selects which terminal tasks Clear removes.
+type ClearScope string
+
+const (
+	// ClearAll removes every completed and failed task.
+	ClearAll ClearScope = "all"
+	// ClearCompleted removes only completed tasks and leaves failed tasks in place.
+	ClearCompleted ClearScope = "completed"
+)
+
 type CreateTaskRequest struct {
 	Template  string `json:"template"`
 	InputPath string `json:"inputPath"`
@@ -420,14 +430,33 @@ func (e *Engine) Cancel() {
 	}
 }
 
-func (e *Engine) Clear() {
+// Clear removes terminal tasks from the Runner. ClearCompleted removes only
+// completed tasks while ClearAll also removes failed ones.
+func (e *Engine) Clear(scope ClearScope) (int, error) {
+	if scope == "" {
+		scope = ClearAll
+	}
+	if scope != ClearAll && scope != ClearCompleted {
+		return 0, fmt.Errorf("invalid clear scope: %q", scope)
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	count := 0
 	for id, task := range e.tasks {
-		if task.Status == model.TaskCompleted || task.Status == model.TaskFailed {
-			e.deleteTaskLocked(id)
+		switch scope {
+		case ClearCompleted:
+			if task.Status != model.TaskCompleted {
+				continue
+			}
+		default:
+			if task.Status != model.TaskCompleted && task.Status != model.TaskFailed {
+				continue
+			}
 		}
+		e.deleteTaskLocked(id)
+		count++
 	}
+	return count, nil
 }
 
 // RequeueFailedTasks moves every terminal task that has at least one failed job

@@ -196,9 +196,28 @@ func (s *Server) handleCancel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+type clearRequest struct {
+	Scope string `json:"scope"`
+}
+
 func (s *Server) handleClear(w http.ResponseWriter, r *http.Request) {
-	s.engine.Clear()
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	var req clearRequest
+	if body := bytes.TrimSpace(readBody(r)); len(body) > 0 {
+		if err := json.Unmarshal(body, &req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
+			return
+		}
+	}
+	scope := engine.ClearScope(strings.ToLower(strings.TrimSpace(req.Scope)))
+	if scope == "" {
+		scope = engine.ClearAll
+	}
+	cleared, err := s.engine.Clear(scope)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "cleared": cleared})
 }
 
 func (s *Server) handleRequeueFailed(w http.ResponseWriter, r *http.Request) {

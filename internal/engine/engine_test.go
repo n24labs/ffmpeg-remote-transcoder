@@ -45,6 +45,80 @@ func addTestTask(e *Engine, task *model.Task) {
 	e.saveTaskLocked(task)
 }
 
+func TestClearScopes(t *testing.T) {
+	e := newRequeueTestEngine(t, false)
+	out := t.TempDir()
+	completed := &model.Task{
+		ID:     "completed",
+		Status: model.TaskCompleted,
+		FileJobs: []*model.FileJob{
+			{ID: "j1", OutputPath: filepath.Join(out, "c.mp4"), Status: model.JobCompleted},
+		},
+	}
+	failed := &model.Task{
+		ID:     "failed",
+		Status: model.TaskFailed,
+		FileJobs: []*model.FileJob{
+			{ID: "j2", OutputPath: filepath.Join(out, "f.mp4"), Status: model.JobFailed},
+		},
+	}
+	queued := &model.Task{
+		ID:     "queued",
+		Status: model.TaskQueued,
+		FileJobs: []*model.FileJob{
+			{ID: "j3", OutputPath: filepath.Join(out, "q.mp4"), Status: model.JobQueued},
+		},
+	}
+	running := &model.Task{
+		ID:     "running",
+		Status: model.TaskRunning,
+		FileJobs: []*model.FileJob{
+			{ID: "j4", OutputPath: filepath.Join(out, "r.mp4"), Status: model.JobTranscoding},
+		},
+	}
+	for _, task := range []*model.Task{completed, failed, queued, running} {
+		addTestTask(e, task)
+	}
+
+	n, err := e.Clear(ClearCompleted)
+	if err != nil || n != 1 {
+		t.Fatalf("Clear(ClearCompleted) = %d, %v; want 1, nil", n, err)
+	}
+	if _, ok := e.tasks["completed"]; ok {
+		t.Fatal("completed task should be removed")
+	}
+	for _, id := range []string{"failed", "queued", "running"} {
+		if _, ok := e.tasks[id]; !ok {
+			t.Fatalf("%s task should be kept by ClearCompleted", id)
+		}
+	}
+
+	n, err = e.Clear(ClearAll)
+	if err != nil || n != 1 {
+		t.Fatalf("Clear(ClearAll) = %d, %v; want 1, nil", n, err)
+	}
+	if _, ok := e.tasks["failed"]; ok {
+		t.Fatal("failed task should be removed by ClearAll")
+	}
+	for _, id := range []string{"queued", "running"} {
+		if _, ok := e.tasks[id]; !ok {
+			t.Fatalf("%s task should be kept by ClearAll", id)
+		}
+	}
+
+	if _, err := e.Clear(ClearScope("bogus")); err == nil {
+		t.Fatal("Clear with invalid scope should return an error")
+	}
+
+	loaded, err := e.store.LoadTasks(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded) != 2 {
+		t.Fatalf("loadTasks returned %d tasks, want 2", len(loaded))
+	}
+}
+
 func TestRequeueFailedTasksKeepsCompletedJobsByDefault(t *testing.T) {
 	e := newRequeueTestEngine(t, false)
 	out := t.TempDir()

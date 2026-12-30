@@ -10,6 +10,10 @@ type Props = {
   confirmLabel: string
   cancelLabel?: string
   confirmVariant?: 'blue' | 'green' | 'red' | 'orange' | 'gray'
+  secondaryLabel?: string
+  secondaryVariant?: 'blue' | 'green' | 'red' | 'orange' | 'gray'
+  secondaryDisabled?: boolean
+  onSecondary?: () => void
   onConfirm: () => void
 }
 
@@ -21,6 +25,10 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   confirmVariant = 'blue',
+  secondaryLabel,
+  secondaryVariant = 'gray',
+  secondaryDisabled = false,
+  onSecondary,
   onConfirm,
 }: Props) {
   return (
@@ -34,6 +42,18 @@ export function ConfirmDialog({
             <Dialog.Close className="inline-flex cursor-pointer items-center rounded-md px-3 py-1.5 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100">
               {cancelLabel}
             </Dialog.Close>
+            {secondaryLabel && onSecondary && (
+              <Button
+                variant={secondaryVariant}
+                disabled={secondaryDisabled}
+                onClick={() => {
+                  onSecondary()
+                  onOpenChange(false)
+                }}
+              >
+                {secondaryLabel}
+              </Button>
+            )}
             <Button
               variant={confirmVariant}
               onClick={() => {

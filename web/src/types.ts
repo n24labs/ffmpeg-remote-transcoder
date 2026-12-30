@@ -14,6 +14,7 @@ export type Meta = {
 }
 
 export type LoopState = 'idle' | 'running' | 'paused'
+export type ClearScope = 'all' | 'completed'
 export type JobStatus = 'queued' | 'transcoding' | 'uploading' | 'completed' | 'failed'
 export type TaskStatus = 'queued' | 'running' | 'completed' | 'failed'
 

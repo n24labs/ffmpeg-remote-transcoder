@@ -159,7 +159,7 @@ export default function App() {
     deleteTask,
   } = useTranscoder()
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [pendingConfirm, setPendingConfirm] = useState<'pause' | 'cancel' | null>(null)
+  const [pendingConfirm, setPendingConfirm] = useState<'pause' | 'cancel' | 'clear' | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverId, setDragOverId] = useState<string | null>(null)
 
@@ -186,7 +186,20 @@ export default function App() {
   )
   const hasRunningTask = active.some((task) => task.status === 'running')
   const canCancel = loopState === 'running' || hasRunningJob || hasRunningTask
-  const canClear = active.some((task) => task.status === 'completed' || task.status === 'failed')
+  const completedTasks = useMemo(
+    () => active.filter((task) => task.status === 'completed'),
+    [active],
+  )
+  const failedTasks = useMemo(
+    () =>
+      active.filter(
+        (task) =>
+          (task.status === 'completed' || task.status === 'failed') &&
+          (task.status === 'failed' || task.fileJobs.some((job) => job.status === 'failed')),
+      ),
+    [active],
+  )
+  const canClear = completedTasks.length > 0 || failedTasks.length > 0
   const requeueableTasks = useMemo(
     () =>
       active.filter(
@@ -395,7 +408,13 @@ export default function App() {
                 variant="gray"
                 className="px-2.5 py-1 text-xs"
                 disabled={!canClear}
-                onClick={() => void clear()}
+                onClick={() => {
+                  if (failedTasks.length > 0) {
+                    setPendingConfirm('clear')
+                  } else {
+                    void clear('all')
+                  }
+                }}
               >
                 Clear
               </Button>
@@ -470,6 +489,34 @@ export default function App() {
           cancelLabel="Keep running"
           confirmVariant="red"
           onConfirm={() => void cancel()}
+        />
+      )}
+      {pendingConfirm === 'clear' && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPendingConfirm(null)
+          }}
+          title="Clear tasks?"
+          description={
+            <>
+              <p>
+                {completedTasks.length > 0
+                  ? `${completedTasks.length} completed and ${failedTasks.length} failed task(s) will be removed from the Runner.`
+                  : `All ${failedTasks.length} failed task(s) will be removed from the Runner.`}
+              </p>
+              <p className="mt-2">
+                Removed failed tasks cannot be requeued afterwards; output files on disk are kept.
+              </p>
+            </>
+          }
+          cancelLabel="Cancel"
+          secondaryLabel="Clear Completed Only"
+          secondaryDisabled={completedTasks.length === 0}
+          onSecondary={() => void clear('completed')}
+          confirmLabel="Clear All"
+          confirmVariant="red"
+          onConfirm={() => void clear('all')}
         />
       )}
     </div>

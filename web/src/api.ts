@@ -1,4 +1,4 @@
-import type { BrowseResponse, CreateTaskPayload, Meta, SnapshotMsg, Task } from './types'
+import type { BrowseResponse, ClearScope, CreateTaskPayload, Meta, SnapshotMsg, Task } from './types'
 
 declare global {
   interface Window {
@@ -50,7 +50,11 @@ export const api = {
   start: () => request<{ ok: boolean }>('/api/start', { method: 'POST' }),
   pause: () => request<{ ok: boolean }>('/api/pause', { method: 'POST' }),
   cancel: () => request<{ ok: boolean }>('/api/cancel', { method: 'POST' }),
-  clear: () => request<{ ok: boolean }>('/api/clear', { method: 'POST' }),
+  clear: (scope: ClearScope = 'all') =>
+    request<{ ok: boolean; cleared: number }>('/api/clear', {
+      method: 'POST',
+      body: JSON.stringify({ scope }),
+    }),
   requeueFailedTasks: () => request<{ ok: boolean }>('/api/requeue-failed', { method: 'POST' }),
   requeueFailedTask: (taskId: string) =>
     request<{ ok: boolean }>(`/api/tasks/${encodeURIComponent(taskId)}/requeue-failed`, {

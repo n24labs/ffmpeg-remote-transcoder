@@ -171,7 +171,10 @@ The page has two panels: **Queue** and **Runner**.
 - **Cancel** stops the loop, cancels all running File Jobs (transcode and upload), removes their
   partial/output and temporary files, and returns unfinished tasks to the Queue. Completed jobs are
   kept unless `enable-reset-completed-jobs-on-cancel` is true.
-- **Clear** removes completed and failed tasks from Runner.
+- **Clear** removes completed and failed tasks from Runner. When failed tasks are present, a
+  confirmation dialog lets you `Clear Completed Only`, `Clear All` (including failed tasks) or
+  `Cancel`; with only completed tasks it clears immediately. Failed tasks cannot be requeued once
+  cleared; output files on disk are kept.
 - **Requeue Failed** (Runner header, blue, between Cancel and Clear) moves every terminal task that
   has failed jobs back to the Queue. Failed jobs are reset and their partial outputs deleted;
   completed jobs are kept unless `enable-reset-completed-jobs-on-requeue-failed` is true (then

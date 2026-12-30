@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, wsUrl } from '../api'
-import type { CreateTaskPayload, LoopState, Meta, Task, WsMessage } from '../types'
+import type { ClearScope, CreateTaskPayload, LoopState, Meta, Task, WsMessage } from '../types'
 
 export function useTranscoder() {
   const [meta, setMeta] = useState<Meta | null>(null)
@@ -110,7 +110,10 @@ export function useTranscoder() {
   const start = useCallback(() => runAction(() => api.start()), [runAction])
   const pause = useCallback(() => runAction(() => api.pause()), [runAction])
   const cancel = useCallback(() => runAction(() => api.cancel()), [runAction])
-  const clear = useCallback(() => runAction(() => api.clear()), [runAction])
+  const clear = useCallback(
+    (scope: ClearScope = 'all') => runAction(() => api.clear(scope)),
+    [runAction],
+  )
   const requeueFailedTasks = useCallback(
     () => runAction(() => api.requeueFailedTasks()),
     [runAction],
