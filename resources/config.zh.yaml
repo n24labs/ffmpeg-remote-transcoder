@@ -78,6 +78,8 @@ upload:
   disable-delete-transcoded-file: false
 
 # required
+# FFmpeg 官网：https://ffmpeg.org/
+# 可选下载地址（Windows 构建）：https://github.com/FFmpeg-Builds/FFmpeg-Builds
 ffmpeg:
   # ffmpeg/ffprobe 所在目录
   # 支持绝对路径，或者相对于 workspace 的相对路径；留空则使用环境变量 PATH 中的命令
