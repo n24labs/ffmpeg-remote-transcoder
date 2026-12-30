@@ -25,8 +25,13 @@ type Config struct {
 	// resolved against Workspace.
 	InitialSelectPath string `yaml:"initial-select-path"`
 
-	// MaxJob is the maximum number of concurrently running File Jobs.
-	MaxJob int `yaml:"max-job"`
+	// MaxTranscodingJob is the maximum number of File Jobs transcoding at the
+	// same time (not Tasks).
+	MaxTranscodingJob int `yaml:"max-transcoding-job"`
+
+	// LegacyMaxJob catches the removed "max-job" key so old configs fail loudly
+	// instead of silently falling back to the default.
+	LegacyMaxJob *int `yaml:"max-job"`
 
 	// DisableSkipErrorJob: true stops the whole batch on the first failed File Job,
 	// false (default) continues with the remaining jobs.
@@ -70,6 +75,7 @@ type AuthConfig struct {
 type UploadConfig struct {
 	Enable                      bool   `yaml:"enable"`
 	Tool                        string `yaml:"tool"`
+	MaxUploadingJob             int    `yaml:"max-uploading-job"`
 	EnableEncryptUpload         bool   `yaml:"enable-encrypt-upload"`
 	EnableDeleteOriginalFile    bool   `yaml:"enable-delete-original-file"`
 	DisableDeleteTranscodedFile bool   `yaml:"disable-delete-transcoded-file"`
@@ -121,11 +127,12 @@ type EmailConfig struct {
 
 func defaults() Config {
 	return Config{
-		Host:   "0.0.0.0",
-		Port:   8611,
-		MaxJob: 1,
+		Host:              "0.0.0.0",
+		Port:              8611,
+		MaxTranscodingJob: 1,
 		Upload: UploadConfig{
-			Tool: "rclone",
+			Tool:            "rclone",
+			MaxUploadingJob: 1,
 		},
 		SevenZip: SevenZipConfig{
 			VolumeSize: 4000,
@@ -199,8 +206,14 @@ func (c *Config) validate() error {
 	if c.Port < 1 || c.Port > 65535 {
 		return fmt.Errorf("invalid port: %d", c.Port)
 	}
-	if c.MaxJob < 1 {
-		return fmt.Errorf("max-job must be >= 1, got %d", c.MaxJob)
+	if c.LegacyMaxJob != nil {
+		return errors.New("max-job has been renamed to max-transcoding-job")
+	}
+	if c.MaxTranscodingJob < 1 {
+		return fmt.Errorf("max-transcoding-job must be >= 1, got %d", c.MaxTranscodingJob)
+	}
+	if c.Upload.MaxUploadingJob < 1 {
+		return fmt.Errorf("upload.max-uploading-job must be >= 1, got %d", c.Upload.MaxUploadingJob)
 	}
 	if c.Workspace == "" {
 		return errors.New("workspace must not be empty")

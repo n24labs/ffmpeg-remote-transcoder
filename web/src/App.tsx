@@ -182,7 +182,13 @@ export default function App() {
   )
 
   const hasRunningJob = tasks.some((task) =>
-    task.fileJobs.some((job) => job.status === 'transcoding' || job.status === 'uploading'),
+    task.fileJobs.some(
+      (job) =>
+        job.status === 'transcode_pending' ||
+        job.status === 'transcoding' ||
+        job.status === 'upload_pending' ||
+        job.status === 'uploading',
+    ),
   )
   const hasRunningTask = active.some((task) => task.status === 'running')
   const canCancel = loopState === 'running' || hasRunningJob || hasRunningTask

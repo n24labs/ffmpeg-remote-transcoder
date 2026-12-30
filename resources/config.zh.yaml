@@ -27,8 +27,9 @@ workspace: ./workspace
 initial-select-path: ''
 
 # optional
-# 最大并行 File Job 数量（不是 Task 数量）
-max-job: 1
+# 最大并行转码 File Job 数量（不是 Task 数量）
+# 省略时默认为 1
+max-transcoding-job: 1
 
 # optional
 # 单个 File Job 出错时是否停止整个批次
@@ -62,6 +63,9 @@ upload:
   enable: false
   # 上传工具：rclone | aliyunpan
   tool: rclone
+  # 最大并行上传 File Job 数量（不是 Task 数量）
+  # 省略时默认为 1
+  max-uploading-job: 1
   # 上传前先使用 7z 归档加密
   # 默认禁用（false），需要显式启用（true）
   enable-encrypt-upload: false

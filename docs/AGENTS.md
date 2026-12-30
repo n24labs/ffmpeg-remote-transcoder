@@ -56,7 +56,7 @@ Key settings (see `example.config.yaml` for all options and defaults):
 | `auth.enable`, `username`, `password` | Protect the UI/API/WebSocket with HTTP Basic Auth. The browser shows its native login dialog. |
 | `workspace` | Directory for `transcoder.db` and temporary upload files (`tmp/`). |
 | `initial-select-path` | Initial folder shown when browsing for task inputs. Empty starts from filesystem roots. |
-| `max-job` | Number of File Jobs that run concurrently (not number of tasks). |
+| `max-transcoding-job` | Number of File Jobs transcoding concurrently (not number of tasks). Default `1`. Replaces the old `max-job` key. |
 | `disable-skip-error-job` | `false` (default): failed File Jobs are skipped and remaining jobs continue. `true`: stop the whole batch on the first failure. |
 | `enable-auto-hide-completed-tasks` | `true`: automatically hide completed tasks; `false` (default): keep them until Clear. |
 | `enable-reset-completed-jobs-on-cancel` | `true`: Cancel also resets completed File Jobs (deleting their outputs) so tasks rerun from scratch; `false` (default): Cancel only resets unfinished jobs. |
@@ -66,6 +66,7 @@ Key settings (see `example.config.yaml` for all options and defaults):
 | `vapour-synth.source` | Empty: run `vspipe` from `PATH`. `uv`: run `uv run vspipe` with `workspace` as working directory. Only affects templates that define `vspipe`. |
 | `upload.enable` | Globally enables upload and shows the upload checkbox in the task dialog. |
 | `upload.tool` | `rclone` (default) or `aliyunpan`. |
+| `upload.max-uploading-job` | Number of File Jobs uploading concurrently (not number of tasks). Default `1`. |
 | `upload.enable-encrypt-upload` | Pack each transcoded file into an encrypted 7z archive before upload. |
 | `upload.enable-delete-original-file` | Delete the original input file after a successful upload. |
 | `upload.disable-delete-transcoded-file` | Default `false` deletes the transcoded file after a successful upload; set `true` to keep it. |
@@ -156,9 +157,14 @@ The page has two panels: **Queue** and **Runner**.
 - **New Task** opens the task dialog: choose a template, select an input file or folder (browse the
   server's filesystem starting from `initial-select-path`), choose the output directory, and tick
   **Upload** if `upload.enable` is true.
-- **Start** begins the add-task loop: queued tasks are admitted into Runner and their File Jobs run
-  up to `max-job` concurrently. The loop keeps running to pick up newly created tasks until the queue
-  is empty or you Pause/Cancel.
+- **Start** begins the add-task loop: queued tasks are admitted into Runner while
+  `transcode_pending + transcoding < max-transcoding-job`, and File Jobs transcode up to
+  `max-transcoding-job` at a time. When a transcode finishes it releases its transcode slot
+  immediately and the job enters `upload_pending` (or `completed` if upload is not enabled); the next
+  transcode can start while earlier jobs upload (up to `upload.max-uploading-job` at once). Both
+  transcode and upload queues are FIFO, and `upload_pending` may intentionally accumulate when upload
+  is slow. The loop keeps running to pick up newly created tasks until all jobs are finished or you
+  Pause/Cancel.
 - **Pause** stops admitting new tasks. Tasks already in Runner finish their remaining File Jobs.
   Press **Start** again to resume.
 - Queued tasks can be reordered by drag-and-drop; the `×` button removes a queued task (with inline
@@ -188,8 +194,11 @@ The page has two panels: **Queue** and **Runner**.
 
 - Each task shows a `FILE` or `FOLDER` badge, job count and status, plus collapsible details of its
   File Jobs. Completed tasks are collapsed by default.
-- A File Job shows transcode progress, speed, elapsed time, ETA and (when uploading) separate upload
-  elapsed/progress bars.
+- A File Job shows its state: `queued` (task still in Queue), `transcode_pending` (in Runner,
+  waiting for a transcode slot), `transcoding`, `upload_pending` (transcoded, waiting for an upload
+  slot), `uploading`, `completed` or `failed`. It shows transcode progress, speed, elapsed time, ETA
+  and (when uploading) separate upload elapsed/progress bars. Wait times in `transcode_pending` /
+  `upload_pending` are not added to the transcode/upload elapsed timers.
 - Folder jobs and task metadata provide copy buttons for input/output paths.
 - If a command fails, the File Job shows the error and a `COMMAND` block containing the executed
   command (including the full `vspipe ... | ffmpeg ...` pipeline when VapourSynth is used) with a
@@ -198,14 +207,17 @@ The page has two panels: **Queue** and **Runner**.
 ### Persistence
 
 Tasks and File Jobs are stored in SQLite (`workspace/transcoder.db`). After a restart, interrupted
-jobs are reset to queued; completed jobs are preserved. Clear/Auto-hide and Cancel rules apply as
-described above.
+jobs (including `transcode_pending` and `upload_pending`) are minimally reset to queued and their
+partial/pending outputs removed where applicable; completed jobs are preserved. Clear/Auto-hide and
+Cancel rules apply as described above.
 
 ## 6. Upload
 
 When a File Job is created with Upload enabled and `upload.enable` is true:
 
-1. The transcode finishes and the File Job enters the upload phase.
+1. The transcode finishes and the File Job enters `upload_pending`, waiting in FIFO order for an
+   `upload.max-uploading-job` slot before it starts `uploading`. Other transcodes can continue in the
+   meantime.
 2. If `upload.enable-encrypt-upload` is true, the transcoded file is packed into its own 7z archive
    (optionally split into volumes, encrypted, randomly named, and with a packed `.sha256` file).
 3. The file or archive is uploaded with rclone (`rclone.remote-dir`) or aliyunpan.

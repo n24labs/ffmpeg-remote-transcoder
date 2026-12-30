@@ -78,9 +78,16 @@ type QueueReorderedEvent struct {
 }
 
 type jobRun struct {
-	cancel   context.CancelFunc
-	done     chan struct{}
-	canceled bool
+	cancel      context.CancelFunc
+	done        chan struct{}
+	canceled    bool
+	stopOnError bool
+}
+
+// jobRef identifies a job queued for the next phase.
+type jobRef struct {
+	taskID string
+	jobID  string
 }
 
 type jobResult struct {
@@ -102,7 +109,10 @@ type Engine struct {
 
 	tasks          map[string]*model.Task
 	loopState      string
-	running        int
+	transcoding    int
+	uploading      int
+	transcodeQueue []jobRef
+	uploadQueue    []jobRef
 	jobRuns        map[string]*jobRun
 	nextQueueOrder int64
 
@@ -131,6 +141,7 @@ func New(cfg *config.Config, templates *template.Set, tools *ffmpeg.Tools, st *s
 		tasks:     make(map[string]*model.Task),
 		loopState: LoopIdle,
 		jobRuns:   make(map[string]*jobRun),
+		// keep the rest zeroed
 	}
 	if err := e.loadTasks(); err != nil {
 		return nil, err
@@ -155,7 +166,11 @@ func (e *Engine) loadTasks() error {
 		}
 		maxOrder = max(maxOrder, task.QueueOrder)
 		for _, job := range task.FileJobs {
-			if job.Status == model.JobTranscoding || job.Status == model.JobUploading {
+			switch job.Status {
+			case model.JobTranscodePending:
+				task.ResetJob(job)
+				changed = true
+			case model.JobTranscoding, model.JobUploadPending, model.JobUploading:
 				if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 					slog.Warn("remove interrupted output failed", "path", job.OutputPath, "error", err)
 				}
@@ -382,6 +397,8 @@ func (e *Engine) Pause() {
 func (e *Engine) Cancel() {
 	e.mu.Lock()
 	e.loopState = LoopIdle
+	e.transcodeQueue = nil
+	e.uploadQueue = nil
 	var waits []chan struct{}
 	for _, run := range e.jobRuns {
 		if !run.canceled {
@@ -399,15 +416,23 @@ func (e *Engine) Cancel() {
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.transcodeQueue = nil
+	e.uploadQueue = nil
+	e.transcoding = 0
+	e.uploading = 0
 	for _, task := range e.tasks {
-		if task.HasActiveJob() {
-			continue
-		}
 		if task.Status != model.TaskRunning && task.Status != model.TaskQueued {
 			continue
 		}
 		// Any task that returns to the queue is retried from scratch for its
 		// unfinished jobs, including ones that failed earlier.
+		for _, job := range task.FileJobs {
+			if job.Status == model.JobUploadPending {
+				if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					slog.Warn("remove pending upload output failed", "path", job.OutputPath, "error", err)
+				}
+			}
+		}
 		if e.cfg.EnableResetCompletedJobsOnCancel {
 			// Reset completed jobs too; remove their local outputs so the retry
 			// does not fail with an output conflict.
@@ -576,66 +601,44 @@ func (e *Engine) scheduleLocked() {
 	if e.loopState == LoopIdle {
 		return
 	}
-	admit := e.loopState == LoopRunning
-	for e.running < e.cfg.MaxJob {
-		task, job := e.nextQueuedJobLocked(admit)
-		if task == nil || job == nil {
-			break
-		}
-		if task.Status == model.TaskQueued {
-			if !admit {
-				break
-			}
-			task.ResetUnfinishedJobs()
-			task.Status = model.TaskRunning
-			task.StartedAt = new(time.Now().UnixMilli())
-			task.FinishedAt = nil
-			task.Error = ""
-		}
-		now := time.Now().UnixMilli()
-		task.ResetJob(job)
-		job.Status = model.JobTranscoding
-		job.StartedAt = new(now)
-
-		ctx, cancel := context.WithCancel(e.rootCtx)
-		e.jobRuns[job.ID] = &jobRun{cancel: cancel, done: make(chan struct{})}
-		e.running++
-
-		tmpl, _ := e.templates.Get(task.Template)
-		uploadEnabled := task.Upload && e.cfg.Upload.Enable && e.uploader != nil
-
-		e.saveTaskLocked(task)
-		e.broadcastTaskLocked(task)
-		go e.runJob(ctx, task.ID, job.ID, tmpl, job.InputPath, job.OutputPath, uploadEnabled)
+	if e.loopState == LoopRunning {
+		e.admitTasksLocked()
 	}
-
-	if e.loopState != LoopIdle && e.running == 0 && !e.hasQueuedJobsLocked() {
+	e.startTranscodesLocked()
+	e.startUploadsLocked()
+	if !e.hasUnfinishedWorkLocked() {
 		e.finishBatchLocked()
 	}
 }
 
-func (e *Engine) nextQueuedJobLocked(admit bool) (*model.Task, *model.FileJob) {
-	tasks := make([]*model.Task, 0, len(e.tasks))
-	for _, task := range e.tasks {
-		if !task.HasQueuedJob() {
-			continue
+// admitTasksLocked moves queued tasks into the Runner while the Runner's
+// transcode window (transcode_pending + transcoding) is below the limit.
+// Moving a whole multi-job task may intentionally overshoot the limit.
+func (e *Engine) admitTasksLocked() {
+	limit := e.cfg.MaxTranscodingJob
+	if limit < 1 {
+		limit = 1
+	}
+	for len(e.transcodeQueue)+e.transcoding < limit {
+		task := e.nextQueuedTaskLocked()
+		if task == nil {
+			return
 		}
-		if task.Status == model.TaskRunning || (admit && task.Status == model.TaskQueued) {
+		e.admitTaskLocked(task)
+	}
+}
+
+func (e *Engine) nextQueuedTaskLocked() *model.Task {
+	var tasks []*model.Task
+	for _, task := range e.tasks {
+		if task.Status == model.TaskQueued && task.HasQueuedJob() {
 			tasks = append(tasks, task)
 		}
 	}
 	if len(tasks) == 0 {
-		return nil, nil
+		return nil
 	}
 	slices.SortFunc(tasks, func(a, b *model.Task) int {
-		aRunning := a.Status == model.TaskRunning
-		bRunning := b.Status == model.TaskRunning
-		if aRunning != bRunning {
-			if aRunning {
-				return -1
-			}
-			return 1
-		}
 		if c := cmpInt64(a.QueueOrder, b.QueueOrder); c != 0 {
 			return c
 		}
@@ -644,19 +647,136 @@ func (e *Engine) nextQueuedJobLocked(admit bool) (*model.Task, *model.FileJob) {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	task := tasks[0]
+	return tasks[0]
+}
+
+func (e *Engine) admitTaskLocked(task *model.Task) {
+	task.ResetUnfinishedJobs()
+	task.Status = model.TaskRunning
+	now := time.Now().UnixMilli()
+	task.StartedAt = &now
+	task.FinishedAt = nil
+	task.Error = ""
 	for _, job := range task.FileJobs {
-		if job.Status == model.JobQueued {
-			return task, job
+		if job.Status != model.JobQueued {
+			continue
 		}
+		job.Status = model.JobTranscodePending
+		e.transcodeQueue = append(e.transcodeQueue, jobRef{taskID: task.ID, jobID: job.ID})
+	}
+	e.saveTaskLocked(task)
+	e.broadcastTaskLocked(task)
+}
+
+func (e *Engine) popTranscodePendingLocked() (*model.Task, *model.FileJob) {
+	for len(e.transcodeQueue) > 0 {
+		ref := e.transcodeQueue[0]
+		e.transcodeQueue = e.transcodeQueue[1:]
+		task := e.tasks[ref.taskID]
+		if task == nil || task.Status != model.TaskRunning {
+			continue
+		}
+		job := findJob(task, ref.jobID)
+		if job == nil || job.Status != model.JobTranscodePending {
+			continue
+		}
+		return task, job
 	}
 	return nil, nil
 }
 
-func (e *Engine) hasQueuedJobsLocked() bool {
+func (e *Engine) startTranscodesLocked() {
+	limit := e.cfg.MaxTranscodingJob
+	if limit < 1 {
+		limit = 1
+	}
+	for e.transcoding < limit {
+		task, job := e.popTranscodePendingLocked()
+		if task == nil || job == nil {
+			return
+		}
+		now := time.Now().UnixMilli()
+		job.Error = ""
+		job.Command = ""
+		job.Progress = 0
+		job.Speed = 0
+		job.Elapsed = 0
+		job.ETA = nil
+		job.UploadProgress = nil
+		job.UploadElapsed = 0
+		job.UploadStartedAt = nil
+		job.FinishedAt = nil
+		job.Status = model.JobTranscoding
+		job.StartedAt = &now
+
+		ctx, cancel := context.WithCancel(e.rootCtx)
+		e.jobRuns[job.ID] = &jobRun{cancel: cancel, done: make(chan struct{})}
+		e.transcoding++
+
+		tmpl, _ := e.templates.Get(task.Template)
+		e.saveTaskLocked(task)
+		e.broadcastTaskLocked(task)
+		go e.runTranscode(ctx, task.ID, job.ID, tmpl, job.InputPath, job.OutputPath)
+	}
+}
+
+func (e *Engine) popUploadPendingLocked() (*model.Task, *model.FileJob) {
+	for len(e.uploadQueue) > 0 {
+		ref := e.uploadQueue[0]
+		e.uploadQueue = e.uploadQueue[1:]
+		task := e.tasks[ref.taskID]
+		if task == nil || task.Status != model.TaskRunning {
+			continue
+		}
+		job := findJob(task, ref.jobID)
+		if job == nil || job.Status != model.JobUploadPending {
+			continue
+		}
+		return task, job
+	}
+	return nil, nil
+}
+
+func (e *Engine) startUploadsLocked() {
+	limit := e.cfg.Upload.MaxUploadingJob
+	if limit < 1 {
+		limit = 1
+	}
+	for e.uploading < limit {
+		task, job := e.popUploadPendingLocked()
+		if task == nil || job == nil {
+			return
+		}
+		now := time.Now().UnixMilli()
+		job.Status = model.JobUploading
+		job.Error = ""
+		job.Command = ""
+		job.Progress = 100
+		job.Speed = 0
+		job.ETA = new(0.0)
+		job.UploadProgress = new(0.0)
+		job.UploadStartedAt = &now
+		job.UploadElapsed = 0
+		job.FinishedAt = nil
+
+		ctx, cancel := context.WithCancel(e.rootCtx)
+		e.jobRuns[job.ID] = &jobRun{cancel: cancel, done: make(chan struct{})}
+		e.uploading++
+
+		e.saveTaskLocked(task)
+		e.broadcastTaskLocked(task)
+		go e.runUpload(ctx, task.ID, job.ID, job.InputPath, job.OutputPath)
+	}
+}
+
+func (e *Engine) hasUnfinishedWorkLocked() bool {
 	return slices.ContainsFunc(e.sortedTasksLocked(), func(t *model.Task) bool {
-		return (t.Status == model.TaskRunning || t.Status == model.TaskQueued) && t.HasQueuedJob()
+		return t.HasUnfinishedJob()
 	})
+}
+
+func (e *Engine) uploadEnabledLocked(task *model.Task) bool {
+	return task.Upload && e.cfg.Upload.Enable && e.uploader != nil
 }
 
 func (e *Engine) finishBatchLocked() {
@@ -677,10 +797,10 @@ func (e *Engine) finishBatchLocked() {
 	}()
 }
 
-func (e *Engine) runJob(ctx context.Context, taskID, jobID string, tmpl *template.Template, input, output string, uploadEnabled bool) {
+func (e *Engine) runTranscode(ctx context.Context, taskID, jobID string, tmpl *template.Template, input, output string) {
 	result := jobResult{}
 	defer func() {
-		e.finishJob(taskID, jobID, result)
+		e.finishTranscode(taskID, jobID, result)
 	}()
 
 	if _, err := os.Stat(output); err == nil {
@@ -730,51 +850,57 @@ func (e *Engine) runJob(ctx context.Context, taskID, jobID string, tmpl *templat
 		return
 	}
 
-	if uploadEnabled {
-		e.markUploading(taskID, jobID)
-		source := output
-		isDir := false
-		var tempDir string
-		if e.cfg.Upload.EnableEncryptUpload {
-			packed, err := upload.Pack(ctx, e.cfg, filepath.Join(e.cfg.Workspace, "tmp"), output)
-			if err != nil {
-				if ctx.Err() != nil {
-					_ = os.Remove(output)
-				}
-				result.err = err
-				return
-			}
-			tempDir = packed.TempDir
-			source = packed.TempDir
-			isDir = true
-		}
+	result.completed = true
+}
 
-		uploadErr := e.uploader.Upload(ctx, upload.Request{
-			Source: source,
-			IsDir:  isDir,
-		}, func(p upload.Progress) {
-			e.updateUploadProgress(taskID, jobID, p.Percent)
-		})
-		if tempDir != "" {
-			_ = os.RemoveAll(tempDir)
-		}
-		if uploadErr != nil {
+func (e *Engine) runUpload(ctx context.Context, taskID, jobID, input, output string) {
+	result := jobResult{}
+	defer func() {
+		e.finishUpload(taskID, jobID, result)
+	}()
+
+	source := output
+	isDir := false
+	var tempDir string
+	if e.cfg.Upload.EnableEncryptUpload {
+		packed, err := upload.Pack(ctx, e.cfg, filepath.Join(e.cfg.Workspace, "tmp"), output)
+		if err != nil {
 			if ctx.Err() != nil {
 				_ = os.Remove(output)
 			}
-			result.err = uploadErr
+			result.err = err
 			return
 		}
+		tempDir = packed.TempDir
+		source = packed.TempDir
+		isDir = true
+	}
 
-		if e.cfg.Upload.EnableDeleteOriginalFile {
-			if err := os.Remove(input); err != nil && !errors.Is(err, os.ErrNotExist) {
-				slog.Warn("delete original file failed", "path", input, "error", err)
-			}
+	uploadErr := e.uploader.Upload(ctx, upload.Request{
+		Source: source,
+		IsDir:  isDir,
+	}, func(p upload.Progress) {
+		e.updateUploadProgress(taskID, jobID, p.Percent)
+	})
+	if tempDir != "" {
+		_ = os.RemoveAll(tempDir)
+	}
+	if uploadErr != nil {
+		if ctx.Err() != nil {
+			_ = os.Remove(output)
 		}
-		if !e.cfg.Upload.DisableDeleteTranscodedFile {
-			if err := os.Remove(output); err != nil && !errors.Is(err, os.ErrNotExist) {
-				slog.Warn("delete transcoded file failed", "path", output, "error", err)
-			}
+		result.err = uploadErr
+		return
+	}
+
+	if e.cfg.Upload.EnableDeleteOriginalFile {
+		if err := os.Remove(input); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("delete original file failed", "path", input, "error", err)
+		}
+	}
+	if !e.cfg.Upload.DisableDeleteTranscodedFile {
+		if err := os.Remove(output); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("delete transcoded file failed", "path", output, "error", err)
 		}
 	}
 
@@ -790,7 +916,18 @@ func formatJobCommand(withVSPipe bool, producer ffmpeg.Producer, ffmpegArgs []st
 	return ffmpeg.FormatCommand(prodArgs) + " | " + ffmpegCmd
 }
 
-func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
+func (e *Engine) takeJobRunLocked(jobID string) *jobRun {
+	run := e.jobRuns[jobID]
+	if run == nil {
+		return nil
+	}
+	delete(e.jobRuns, jobID)
+	run.cancel()
+	close(run.done)
+	return run
+}
+
+func (e *Engine) finishTranscode(taskID, jobID string, res jobResult) {
 	e.mu.Lock()
 
 	task := e.tasks[taskID]
@@ -798,13 +935,8 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 	if task != nil {
 		job = findJob(task, jobID)
 	}
-	run := e.jobRuns[jobID]
-	if run != nil {
-		delete(e.jobRuns, jobID)
-		close(run.done)
-		run.cancel()
-	}
-	e.running = max(e.running-1, 0)
+	run := e.takeJobRunLocked(jobID)
+	e.transcoding = max(e.transcoding-1, 0)
 
 	if task == nil || job == nil {
 		e.mu.Unlock()
@@ -812,6 +944,10 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 	}
 
 	if run != nil && run.canceled {
+		if run.stopOnError {
+			e.mu.Unlock()
+			return
+		}
 		// A job may finish right as Cancel arrives; remove any output it produced
 		// so the requeued retry starts from a clean state.
 		if res.completed {
@@ -823,24 +959,28 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 		e.recomputeTaskLocked(task)
 		e.saveTaskLocked(task)
 		e.broadcastTaskLocked(task)
+		if e.loopState != LoopIdle {
+			e.scheduleLocked()
+		}
 		e.mu.Unlock()
 		return
 	}
 
 	now := time.Now().UnixMilli()
-	job.FinishedAt = &now
-	if job.UploadStartedAt != nil {
-		job.UploadElapsed = max(time.Since(time.UnixMilli(*job.UploadStartedAt)).Seconds(), job.UploadElapsed)
-	}
-	if job.Status != model.JobUploading && job.StartedAt != nil {
+	if job.StartedAt != nil {
 		job.Elapsed = max(time.Since(time.UnixMilli(*job.StartedAt)).Seconds(), job.Elapsed)
 	}
-	if res.err != nil {
+
+	var notifyTask *model.Task
+	switch {
+	case res.err != nil:
 		job.Status = model.JobFailed
 		job.Error = res.err.Error()
 		job.Command = res.command
 		job.ETA = nil
-	} else {
+		job.FinishedAt = &now
+		notifyTask = e.handleJobTerminalLocked(task, job, true, now)
+	case !e.uploadEnabledLocked(task):
 		job.Status = model.JobCompleted
 		job.Error = ""
 		job.Command = ""
@@ -850,69 +990,216 @@ func (e *Engine) finishJob(taskID, jobID string, res jobResult) {
 		if task.Upload {
 			job.UploadProgress = new(100.0)
 		}
+		job.FinishedAt = &now
+		notifyTask = e.handleJobTerminalLocked(task, job, false, now)
+	default:
+		job.Status = model.JobUploadPending
+		job.Error = ""
+		job.Command = ""
+		job.Progress = 100
+		job.Speed = 0
+		job.ETA = new(0.0)
+		job.UploadProgress = nil
+		job.UploadElapsed = 0
+		job.UploadStartedAt = nil
+		job.FinishedAt = nil
+		e.uploadQueue = append(e.uploadQueue, jobRef{taskID: task.ID, jobID: job.ID})
+		e.saveTaskLocked(task)
+		e.broadcastTaskLocked(task)
+		if e.loopState != LoopIdle {
+			e.scheduleLocked()
+		}
+	}
+	e.mu.Unlock()
+
+	e.launchTaskNotify(notifyTask)
+}
+
+func (e *Engine) finishUpload(taskID, jobID string, res jobResult) {
+	e.mu.Lock()
+
+	task := e.tasks[taskID]
+	var job *model.FileJob
+	if task != nil {
+		job = findJob(task, jobID)
+	}
+	run := e.takeJobRunLocked(jobID)
+	e.uploading = max(e.uploading-1, 0)
+
+	if task == nil || job == nil {
+		e.mu.Unlock()
+		return
 	}
 
+	if run != nil && run.canceled {
+		if run.stopOnError {
+			e.mu.Unlock()
+			return
+		}
+		if res.completed {
+			if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				slog.Warn("remove canceled output failed", "path", job.OutputPath, "error", err)
+			}
+		}
+		task.ResetJob(job)
+		e.recomputeTaskLocked(task)
+		e.saveTaskLocked(task)
+		e.broadcastTaskLocked(task)
+		if e.loopState != LoopIdle {
+			e.scheduleLocked()
+		}
+		e.mu.Unlock()
+		return
+	}
+
+	now := time.Now().UnixMilli()
+	if job.UploadStartedAt != nil {
+		job.UploadElapsed = max(time.Since(time.UnixMilli(*job.UploadStartedAt)).Seconds(), job.UploadElapsed)
+	}
+
+	var notifyTask *model.Task
+	if res.err != nil {
+		job.Status = model.JobFailed
+		job.Error = res.err.Error()
+		job.Command = res.command
+		job.ETA = nil
+		job.FinishedAt = &now
+		notifyTask = e.handleJobTerminalLocked(task, job, true, now)
+	} else {
+		job.Status = model.JobCompleted
+		job.Error = ""
+		job.Command = ""
+		job.Progress = 100
+		job.Speed = 0
+		job.ETA = new(0.0)
+		job.UploadProgress = new(100.0)
+		job.FinishedAt = &now
+		notifyTask = e.handleJobTerminalLocked(task, job, false, now)
+	}
+	e.mu.Unlock()
+
+	e.launchTaskNotify(notifyTask)
+}
+
+func (e *Engine) handleJobTerminalLocked(task *model.Task, job *model.FileJob, failed bool, now int64) *model.Task {
 	wasRunning := task.Status == model.TaskRunning
+	if failed && e.cfg.DisableSkipErrorJob {
+		e.stopOnErrorLocked(task, job, now)
+		var notifyTask *model.Task
+		if wasRunning {
+			notifyTask = task.Clone()
+			e.batchTasks = append(e.batchTasks, notifyTask)
+		}
+		return notifyTask
+	}
+
 	e.recomputeTaskLocked(task)
 
 	var notifyTask *model.Task
-	if wasRunning && (task.Status == model.TaskCompleted || task.Status == model.TaskFailed) {
+	if wasRunning && task.IsTerminal() {
 		notifyTask = task.Clone()
-	}
-
-	stopOnError := res.err != nil && e.cfg.DisableSkipErrorJob
-	if stopOnError {
-		e.loopState = LoopIdle
-		for _, j := range task.FileJobs {
-			if j.Status == model.JobQueued {
-				j.Status = model.JobFailed
-				j.Error = "skipped: stopped after previous error"
-				j.FinishedAt = new(now)
-			}
-		}
-		task.Status = model.TaskFailed
-		if task.Error == "" {
-			task.Error = res.err.Error()
-		}
-		task.FinishedAt = new(now)
-		if wasRunning && notifyTask == nil {
-			notifyTask = task.Clone()
-		}
-		for id, other := range e.jobRuns {
-			if id != jobID && !other.canceled {
-				other.canceled = true
-				other.cancel()
-			}
-		}
-		e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopIdle})
-	}
-	if stopOnError && wasRunning {
-		notifyTask = task.Clone()
-	}
-	if notifyTask != nil {
 		e.batchTasks = append(e.batchTasks, notifyTask)
 	}
 
-	autoHide := task.Status == model.TaskCompleted && e.cfg.EnableAutoHideCompletedTasks
-	if autoHide {
+	if task.Status == model.TaskCompleted && e.cfg.EnableAutoHideCompletedTasks {
 		e.deleteTaskLocked(task.ID)
 	} else {
 		e.saveTaskLocked(task)
 		e.broadcastTaskLocked(task)
 	}
 
-	if !stopOnError && e.loopState != LoopIdle {
+	if e.loopState != LoopIdle {
 		e.scheduleLocked()
 	}
-	e.mu.Unlock()
+	return notifyTask
+}
 
-	if notifyTask != nil {
-		go func() {
-			if err := e.notifier.NotifyTask(e.rootCtx, notify.TaskNotification{Task: notifyTask}); err != nil {
-				slog.Warn("notify task failed", "error", err)
+func (e *Engine) stopOnErrorLocked(failedTask *model.Task, failedJob *model.FileJob, now int64) {
+	e.loopState = LoopIdle
+	e.hub.Broadcast(RuntimeEvent{Type: "runtime", State: LoopIdle})
+	e.transcodeQueue = nil
+	e.uploadQueue = nil
+
+	for _, task := range e.tasks {
+		if task == failedTask {
+			for _, j := range task.FileJobs {
+				if j.IsTerminal() {
+					continue
+				}
+				j.Status = model.JobFailed
+				j.Error = "skipped: stopped after previous error"
+				j.ETA = nil
+				j.FinishedAt = &now
+				if run := e.jobRuns[j.ID]; run != nil {
+					run.canceled = true
+					run.stopOnError = true
+					run.cancel()
+				}
 			}
-		}()
+			task.Status = model.TaskFailed
+			task.FinishedAt = &now
+			if task.Error == "" {
+				task.Error = failedJob.Error
+				if task.Error == "" {
+					for _, j := range task.FileJobs {
+						if j.Status == model.JobFailed && j.Error != "" {
+							task.Error = j.Error
+							break
+						}
+					}
+				}
+			}
+			e.saveTaskLocked(task)
+			e.broadcastTaskLocked(task)
+			continue
+		}
+
+		if task.Status != model.TaskRunning {
+			continue
+		}
+		changed := false
+		for _, j := range task.FileJobs {
+			switch j.Status {
+			case model.JobCompleted, model.JobFailed:
+				continue
+			case model.JobTranscoding, model.JobUploading:
+				if run := e.jobRuns[j.ID]; run != nil {
+					if !run.canceled {
+						run.canceled = true
+						run.cancel()
+					}
+					continue
+				}
+				task.ResetJob(j)
+				changed = true
+			case model.JobUploadPending:
+				if err := os.Remove(j.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					slog.Warn("remove pending upload output failed", "path", j.OutputPath, "error", err)
+				}
+				task.ResetJob(j)
+				changed = true
+			default:
+				task.ResetJob(j)
+				changed = true
+			}
+		}
+		if changed {
+			e.recomputeTaskLocked(task)
+			e.saveTaskLocked(task)
+			e.broadcastTaskLocked(task)
+		}
 	}
+}
+
+func (e *Engine) launchTaskNotify(task *model.Task) {
+	if task == nil || e.notifier == nil {
+		return
+	}
+	go func() {
+		if err := e.notifier.NotifyTask(e.rootCtx, notify.TaskNotification{Task: task}); err != nil {
+			slog.Warn("notify task failed", "error", err)
+		}
+	}()
 }
 
 func (e *Engine) recomputeTaskLocked(task *model.Task) {
@@ -920,18 +1207,12 @@ func (e *Engine) recomputeTaskLocked(task *model.Task) {
 	switch {
 	case task.HasActiveJob():
 		task.Status = model.TaskRunning
+		task.FinishedAt = nil
 	case task.HasQueuedJob():
-		if task.Status == model.TaskFailed {
-			// Abandoned by stop-on-error.
-		} else if e.loopState != LoopIdle && task.Status == model.TaskRunning {
-			// Waiting for a free slot; active tasks keep their place while the
-			// add-task loop is running or paused.
-		} else {
-			task.Status = model.TaskQueued
-			task.StartedAt = nil
-			task.FinishedAt = nil
-			task.Error = ""
-		}
+		task.Status = model.TaskQueued
+		task.StartedAt = nil
+		task.FinishedAt = nil
+		task.Error = ""
 	default:
 		if task.AllJobsCompleted() {
 			task.Status = model.TaskCompleted
@@ -960,7 +1241,10 @@ func (e *Engine) updateDuration(taskID, jobID string, duration float64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	task, job := e.findTaskJobLocked(taskID, jobID)
-	if task == nil || job == nil {
+	if task == nil || job == nil || job.Status != model.JobTranscoding {
+		return
+	}
+	if run := e.jobRuns[jobID]; run != nil && run.canceled {
 		return
 	}
 	job.Duration = duration
@@ -987,28 +1271,6 @@ func (e *Engine) updateProgress(taskID, jobID string, p ffmpeg.Progress) {
 	} else {
 		job.ETA = nil
 	}
-	e.broadcastTaskLocked(task)
-}
-
-func (e *Engine) markUploading(taskID, jobID string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	task, job := e.findTaskJobLocked(taskID, jobID)
-	if task == nil || job == nil {
-		return
-	}
-	job.Status = model.JobUploading
-	job.Progress = 100
-	job.Speed = 0
-	job.ETA = new(0.0)
-	job.UploadProgress = new(0.0)
-	now := time.Now().UnixMilli()
-	job.UploadStartedAt = &now
-	job.UploadElapsed = 0
-	if job.StartedAt != nil {
-		job.Elapsed = max(time.Since(time.UnixMilli(*job.StartedAt)).Seconds(), job.Elapsed)
-	}
-	e.saveTaskLocked(task)
 	e.broadcastTaskLocked(task)
 }
 

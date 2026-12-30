@@ -121,6 +121,57 @@ func TestLoadRequiresCommandTemplateFile(t *testing.T) {
 	}
 }
 
+func TestLoadMaxJobSettings(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := writeConfig(t, dir, "ffmpeg:\n  command-template-file: tmpl.yaml\n")
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MaxTranscodingJob != 1 || cfg.Upload.MaxUploadingJob != 1 {
+		t.Fatalf("defaults = %d/%d, want 1/1", cfg.MaxTranscodingJob, cfg.Upload.MaxUploadingJob)
+	}
+
+	cfgPath = writeConfig(t, dir, "max-transcoding-job: 3\nupload:\n  max-uploading-job: 2\nffmpeg:\n  command-template-file: tmpl.yaml\n")
+	cfg, err = Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MaxTranscodingJob != 3 || cfg.Upload.MaxUploadingJob != 2 {
+		t.Fatalf("loaded = %d/%d, want 3/2", cfg.MaxTranscodingJob, cfg.Upload.MaxUploadingJob)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		content string
+		wantErr string
+	}{
+		{
+			name:    "legacy max-job",
+			content: "max-job: 2\nffmpeg:\n  command-template-file: tmpl.yaml\n",
+			wantErr: "max-job has been renamed to max-transcoding-job",
+		},
+		{
+			name:    "zero transcoding",
+			content: "max-transcoding-job: 0\nffmpeg:\n  command-template-file: tmpl.yaml\n",
+			wantErr: "max-transcoding-job must be >= 1",
+		},
+		{
+			name:    "zero uploading",
+			content: "upload:\n  max-uploading-job: 0\nffmpeg:\n  command-template-file: tmpl.yaml\n",
+			wantErr: "upload.max-uploading-job must be >= 1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfgPath := writeConfig(t, t.TempDir(), tc.content)
+			_, err := Load(cfgPath)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("Load error = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestLoadRequeueFailedResetOption(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := writeConfig(t, dir, "ffmpeg:\n  command-template-file: tmpl.yaml\n")

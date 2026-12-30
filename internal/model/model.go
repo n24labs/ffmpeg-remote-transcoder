@@ -8,11 +8,13 @@ const (
 	TaskCompleted = "completed"
 	TaskFailed    = "failed"
 
-	JobQueued      = "queued"
-	JobTranscoding = "transcoding"
-	JobUploading   = "uploading"
-	JobCompleted   = "completed"
-	JobFailed      = "failed"
+	JobQueued           = "queued"
+	JobTranscodePending = "transcode_pending"
+	JobTranscoding      = "transcoding"
+	JobUploadPending    = "upload_pending"
+	JobUploading        = "uploading"
+	JobCompleted        = "completed"
+	JobFailed           = "failed"
 )
 
 type Task struct {
@@ -90,15 +92,34 @@ func (t *Task) HasQueuedJob() bool {
 	})
 }
 
-func (t *Task) HasActiveJob() bool {
-	return slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
-		return j.Status == JobTranscoding || j.Status == JobUploading
-	})
-}
-
 func (t *Task) HasFailedJob() bool {
 	return slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
 		return j.Status == JobFailed
+	})
+}
+
+func (j *FileJob) IsTerminal() bool {
+	return j.Status == JobCompleted || j.Status == JobFailed
+}
+
+// HasActiveJob reports whether the task has a job that lives in the Runner
+// (pending transcode/upload or actively transcoding/uploading). Running tasks
+// no longer hold queued jobs; queued is exclusive to tasks still in the Queue.
+func (t *Task) HasActiveJob() bool {
+	return slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
+		switch j.Status {
+		case JobTranscodePending, JobTranscoding, JobUploadPending, JobUploading:
+			return true
+		default:
+			return false
+		}
+	})
+}
+
+// HasUnfinishedJob reports whether any job has not reached a terminal state.
+func (t *Task) HasUnfinishedJob() bool {
+	return slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
+		return !j.IsTerminal()
 	})
 }
 
@@ -112,8 +133,9 @@ func (t *Task) AllJobsCompleted() bool {
 	})
 }
 
-// Recompute derives the task status from its file jobs. It keeps a running task
-// running while it still has queued jobs waiting for a free worker slot.
+// Recompute derives the task status from its file jobs. A running task has
+// jobs in the Runner; a queued task has only queued/completed jobs; otherwise
+// the task is terminal.
 func (t *Task) Recompute(started bool) {
 	if len(t.FileJobs) == 0 {
 		t.Status = TaskFailed
@@ -126,16 +148,10 @@ func (t *Task) Recompute(started bool) {
 	case t.HasActiveJob():
 		t.Status = TaskRunning
 	case t.HasQueuedJob():
-		switch {
-		case t.Status == TaskRunning && started:
-			// Waiting for a free slot.
-		case t.Status == TaskFailed:
-			// Stop-on-error abandoned the remaining jobs.
-		default:
-			t.Status = TaskQueued
-			t.StartedAt = nil
-			t.FinishedAt = nil
-		}
+		t.Status = TaskQueued
+		t.StartedAt = nil
+		t.FinishedAt = nil
+		t.Error = ""
 	default:
 		if t.AllJobsCompleted() {
 			t.Status = TaskCompleted

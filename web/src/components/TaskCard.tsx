@@ -5,7 +5,9 @@ import { Badge, Button, ProgressBar } from './ui'
 
 const jobStatusLabel: Record<JobStatus, string> = {
   queued: 'Queued',
+  transcode_pending: 'Transcode Pending',
   transcoding: 'Transcoding',
+  upload_pending: 'Upload Pending',
   uploading: 'Uploading',
   completed: 'Completed',
   failed: 'Failed',
@@ -13,7 +15,9 @@ const jobStatusLabel: Record<JobStatus, string> = {
 
 const jobStatusColor: Record<JobStatus, 'zinc' | 'sky' | 'emerald' | 'red' | 'violet'> = {
   queued: 'zinc',
+  transcode_pending: 'zinc',
   transcoding: 'sky',
+  upload_pending: 'violet',
   uploading: 'violet',
   completed: 'emerald',
   failed: 'red',
@@ -176,8 +180,10 @@ function JobRow({ job, upload, folderMode }: { job: FileJob; upload: boolean; fo
         <Badge color={jobStatusColor[job.status]}>{jobStatusLabel[job.status]}</Badge>
       </div>
 
-      {job.status === 'queued' ? (
-        <div className="mt-2 text-xs text-zinc-500">Waiting in queue</div>
+      {job.status === 'queued' || job.status === 'transcode_pending' ? (
+        <div className="mt-2 text-xs text-zinc-500">
+          {job.status === 'queued' ? 'Waiting in queue' : 'Waiting to transcode'}
+        </div>
       ) : (
         <div className="mt-2.5 space-y-3">
           <div className="space-y-1.5">
@@ -266,8 +272,11 @@ export function TaskCard({
 
   const avgProgress =
     task.fileJobs.length > 0
-      ? task.fileJobs.reduce((sum, job) => sum + (job.status === 'queued' ? 0 : job.progress), 0) /
-        task.fileJobs.length
+      ? task.fileJobs.reduce(
+          (sum, job) =>
+            sum + (job.status === 'queued' || job.status === 'transcode_pending' ? 0 : job.progress),
+          0,
+        ) / task.fileJobs.length
       : 0
 
   return (

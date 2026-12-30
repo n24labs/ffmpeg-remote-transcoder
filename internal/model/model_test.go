@@ -38,6 +38,37 @@ func TestResetUnfinishedJobs(t *testing.T) {
 	}
 }
 
+func TestRecomputePendingStatesStayRunning(t *testing.T) {
+	for _, status := range []string{JobTranscodePending, JobTranscoding, JobUploadPending, JobUploading} {
+		task := &Task{
+			Status: TaskRunning,
+			FileJobs: []*FileJob{
+				{ID: "done", Status: JobCompleted},
+				{ID: "pending", Status: status},
+			},
+		}
+		task.Recompute(true)
+		if task.Status != TaskRunning {
+			t.Fatalf("status %s: task status = %s, want running", status, task.Status)
+		}
+	}
+}
+
+func TestRecomputeQueuedOnlyReturnsToQueue(t *testing.T) {
+	task := &Task{
+		Status: TaskRunning,
+		Error:  "stale",
+		FileJobs: []*FileJob{
+			{ID: "done", Status: JobCompleted},
+			{ID: "queued", Status: JobQueued},
+		},
+	}
+	task.Recompute(true)
+	if task.Status != TaskQueued || task.Error != "" || task.StartedAt != nil || task.FinishedAt != nil {
+		t.Fatalf("task was not cleanly returned to queue: %+v", task)
+	}
+}
+
 func TestResetAllJobs(t *testing.T) {
 	task := &Task{
 		FileJobs: []*FileJob{

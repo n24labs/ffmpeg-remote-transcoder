@@ -99,7 +99,8 @@ func run(configPath string) error {
 		"config", configPath,
 		"templates", len(templates.List()),
 		"workspace", cfg.Workspace,
-		"maxJob", cfg.MaxJob,
+		"maxTranscodingJob", cfg.MaxTranscodingJob,
+		"maxUploadingJob", cfg.Upload.MaxUploadingJob,
 	)
 
 	serveErr := httpapi.Run(ctx, api, addr)

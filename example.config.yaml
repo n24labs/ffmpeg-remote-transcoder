@@ -27,8 +27,9 @@ workspace: ./
 initial-select-path: 'your-select-path'
 
 # optional
-# Maximum number of concurrently running File Jobs (not Tasks)
-max-job: 1
+# Maximum number of File Jobs transcoding concurrently (not Tasks)
+# Defaults to 1 when omitted
+max-transcoding-job: 1
 
 # optional
 # Whether to stop the whole batch when a single File Job fails
@@ -62,6 +63,9 @@ upload:
   enable: false
   # Upload tool: rclone | aliyunpan
   tool: rclone
+  # Maximum number of File Jobs uploading concurrently (not Tasks)
+  # Defaults to 1 when omitted
+  max-uploading-job: 1
   # Archive and encrypt with 7z before uploading
   # Disabled by default (false); set to true to enable
   enable-encrypt-upload: false

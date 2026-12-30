@@ -45,6 +45,84 @@ func addTestTask(e *Engine, task *model.Task) {
 	e.saveTaskLocked(task)
 }
 
+func TestAdmitTasksRespectsWindowAndFIFO(t *testing.T) {
+	e := newRequeueTestEngine(t, false)
+	e.cfg.MaxTranscodingJob = 2
+	e.loopState = LoopRunning
+	mkTask := func(id string, order int64, jobIDs ...string) *model.Task {
+		task := &model.Task{
+			ID:         id,
+			Status:     model.TaskQueued,
+			QueueOrder: order,
+			FileJobs:   make([]*model.FileJob, 0, len(jobIDs)),
+		}
+		for _, jid := range jobIDs {
+			task.FileJobs = append(task.FileJobs, &model.FileJob{ID: jid, Status: model.JobQueued})
+		}
+		return task
+	}
+	a := mkTask("A", 1, "A1", "A2")
+	b := mkTask("B", 2, "B1")
+	c := mkTask("C", 3, "C1")
+	for _, task := range []*model.Task{a, b, c} {
+		addTestTask(e, task)
+	}
+
+	e.admitTasksLocked()
+
+	if a.Status != model.TaskRunning || b.Status != model.TaskQueued || c.Status != model.TaskQueued {
+		t.Fatalf("statuses = A:%s B:%s C:%s, want A running, B/C queued", a.Status, b.Status, c.Status)
+	}
+	for _, j := range a.FileJobs {
+		if j.Status != model.JobTranscodePending {
+			t.Fatalf("A job %s status = %s, want transcode_pending", j.ID, j.Status)
+		}
+	}
+	if len(e.transcodeQueue) != 2 || e.transcodeQueue[0].jobID != "A1" || e.transcodeQueue[1].jobID != "A2" {
+		t.Fatalf("transcode FIFO = %+v, want [A1 A2]", e.transcodeQueue)
+	}
+
+	// With one pending job left, the next queued task is admitted at the tail.
+	e.transcodeQueue = e.transcodeQueue[1:]
+	e.admitTasksLocked()
+	if b.Status != model.TaskRunning || b.FileJobs[0].Status != model.JobTranscodePending {
+		t.Fatalf("B was not admitted: %+v", b)
+	}
+	if c.Status != model.TaskQueued {
+		t.Fatalf("C status = %s, want queued (window full)", c.Status)
+	}
+	if len(e.transcodeQueue) != 2 || e.transcodeQueue[0].jobID != "A2" || e.transcodeQueue[1].jobID != "B1" {
+		t.Fatalf("transcode FIFO = %+v, want [A2 B1]", e.transcodeQueue)
+	}
+
+	task, job := e.popTranscodePendingLocked()
+	if task == nil || job == nil || job.ID != "A2" {
+		t.Fatalf("first pop = %v/%v, want A2", task, job)
+	}
+	task, job = e.popTranscodePendingLocked()
+	if task == nil || job == nil || job.ID != "B1" {
+		t.Fatalf("second pop = %v/%v, want B1", task, job)
+	}
+}
+
+func TestPendingStatesKeepTaskRunning(t *testing.T) {
+	e := newRequeueTestEngine(t, false)
+	for _, status := range []string{model.JobTranscodePending, model.JobUploadPending} {
+		task := &model.Task{
+			ID:     "T-" + status,
+			Status: model.TaskRunning,
+			FileJobs: []*model.FileJob{
+				{ID: "done", Status: model.JobCompleted},
+				{ID: "job", Status: status},
+			},
+		}
+		e.recomputeTaskLocked(task)
+		if task.Status != model.TaskRunning {
+			t.Fatalf("status %s: task = %s, want running", status, task.Status)
+		}
+	}
+}
+
 func TestClearScopes(t *testing.T) {
 	e := newRequeueTestEngine(t, false)
 	out := t.TempDir()
