@@ -179,8 +179,7 @@ The page has two panels: **Queue** and **Runner**.
   action is available per failed task from the `Requeue Failed` button on its card. Requeued tasks
   keep their queue order; if the queue loop is running they are picked up automatically, otherwise
   they wait in the Queue for Start.
-- Pause and Cancel open a confirmation dialog explaining their effects. When
-  `enable-reset-completed-jobs-on-requeue-failed` is true, Requeue Failed also asks for confirmation.
+- Pause and Cancel open a confirmation dialog explaining their effects.
 
 ### Task cards
 
