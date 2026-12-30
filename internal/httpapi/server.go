@@ -285,7 +285,7 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 	if name == "" || name == "." {
-		s.serveIndex(w, r)
+		s.serveIndex(w)
 		return
 	}
 	if s.staticFS != nil {
@@ -300,10 +300,10 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// SPA fallback.
-	s.serveIndex(w, r)
+	s.serveIndex(w)
 }
 
-func (s *Server) serveIndex(w http.ResponseWriter, r *http.Request) {
+func (s *Server) serveIndex(w http.ResponseWriter) {
 	if s.staticFS == nil {
 		http.Error(w, "frontend not built", http.StatusInternalServerError)
 		return
