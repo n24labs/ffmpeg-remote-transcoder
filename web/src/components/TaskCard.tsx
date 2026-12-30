@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { basename, formatPercent, formatSpeed, formatTime } from '../format'
 import type { FileJob, JobStatus, Task, TaskStatus } from '../types'
-import { Badge, ProgressBar } from './ui'
+import { Badge, Button, ProgressBar } from './ui'
 
 const jobStatusLabel: Record<JobStatus, string> = {
   queued: 'Queued',
@@ -250,10 +250,19 @@ function JobRow({ job, upload, folderMode }: { job: FileJob; upload: boolean; fo
   )
 }
 
-export function TaskCard({ task }: { task: Task }) {
+export function TaskCard({
+  task,
+  onRequeueFailed,
+}: {
+  task: Task
+  onRequeueFailed?: (taskId: string) => void
+}) {
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null)
   const expanded = expandedOverride ?? task.status !== 'completed'
   const completedCount = task.fileJobs.filter((job) => job.status === 'completed').length
+  const canRequeueFailed =
+    (task.status === 'completed' || task.status === 'failed') &&
+    task.fileJobs.some((job) => job.status === 'failed')
 
   const avgProgress =
     task.fileJobs.length > 0
@@ -275,7 +284,19 @@ export function TaskCard({ task }: { task: Task }) {
             {task.upload && <Badge color="amber">Upload</Badge>}
           </div>
         </div>
-        <Badge color={taskStatusColor[task.status]}>{taskStatusLabel[task.status]}</Badge>
+        <div className="flex shrink-0 items-center gap-2">
+          {canRequeueFailed && onRequeueFailed && (
+            <Button
+              variant="blue"
+              className="px-2.5 py-1 text-xs"
+              title="Move failed jobs back to the queue"
+              onClick={() => onRequeueFailed(task.id)}
+            >
+              Requeue Failed
+            </Button>
+          )}
+          <Badge color={taskStatusColor[task.status]}>{taskStatusLabel[task.status]}</Badge>
+        </div>
       </div>
 
       <div className="mt-2.5 flex items-center gap-2">

@@ -121,6 +121,27 @@ func TestLoadRequiresCommandTemplateFile(t *testing.T) {
 	}
 }
 
+func TestLoadRequeueFailedResetOption(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := writeConfig(t, dir, "ffmpeg:\n  command-template-file: tmpl.yaml\n")
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EnableResetCompletedJobsOnRequeueFailed {
+		t.Fatal("EnableResetCompletedJobsOnRequeueFailed default should be false")
+	}
+
+	cfgPath = writeConfig(t, dir, "enable-reset-completed-jobs-on-requeue-failed: true\nffmpeg:\n  command-template-file: tmpl.yaml\n")
+	cfg, err = Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.EnableResetCompletedJobsOnRequeueFailed {
+		t.Fatal("EnableResetCompletedJobsOnRequeueFailed should be true")
+	}
+}
+
 func TestLoadVapourSynthSource(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := writeConfig(t, dir, "vapour-synth:\n  source: ' UV '\nffmpeg:\n  command-template-file: tmpl.yaml\n")

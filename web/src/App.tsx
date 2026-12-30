@@ -153,11 +153,16 @@ export default function App() {
     pause,
     cancel,
     clear,
+    requeueFailedTasks,
+    requeueFailedTask,
     reorderQueue,
     deleteTask,
   } = useTranscoder()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [pendingConfirm, setPendingConfirm] = useState<'pause' | 'cancel' | null>(null)
+  const [pendingRequeue, setPendingRequeue] = useState<
+    { kind: 'all' } | { kind: 'task'; taskId: string } | null
+  >(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverId, setDragOverId] = useState<string | null>(null)
 
@@ -185,8 +190,40 @@ export default function App() {
   const hasRunningTask = active.some((task) => task.status === 'running')
   const canCancel = loopState === 'running' || hasRunningJob || hasRunningTask
   const canClear = active.some((task) => task.status === 'completed' || task.status === 'failed')
+  const requeueableTasks = useMemo(
+    () =>
+      active.filter(
+        (task) =>
+          (task.status === 'completed' || task.status === 'failed') &&
+          task.fileJobs.some((job) => job.status === 'failed'),
+      ),
+    [active],
+  )
+  const canRequeueFailed = requeueableTasks.length > 0
   const queueFlowing = loopState === 'running' && queued.length > 0
   const resetCompletedJobsOnCancel = meta?.resetCompletedJobsOnCancel ?? false
+  const resetCompletedJobsOnRequeueFailed = meta?.resetCompletedJobsOnRequeueFailed ?? false
+  const pendingRequeueTask =
+    pendingRequeue?.kind === 'task'
+      ? tasks.find((task) => task.id === pendingRequeue.taskId)
+      : undefined
+
+  const requestRequeueAll = () => {
+    if (!canRequeueFailed) return
+    if (resetCompletedJobsOnRequeueFailed) {
+      setPendingRequeue({ kind: 'all' })
+    } else {
+      void requeueFailedTasks()
+    }
+  }
+
+  const requestRequeueTask = (taskId: string) => {
+    if (resetCompletedJobsOnRequeueFailed) {
+      setPendingRequeue({ kind: 'task', taskId })
+    } else {
+      void requeueFailedTask(taskId)
+    }
+  }
 
   const resetDrag = () => {
     setDraggingId(null)
@@ -371,6 +408,15 @@ export default function App() {
                 Cancel
               </Button>
               <Button
+                variant="blue"
+                className="px-2.5 py-1 text-xs"
+                disabled={!canRequeueFailed}
+                title="Move all failed tasks back to the queue"
+                onClick={requestRequeueAll}
+              >
+                Requeue Failed
+              </Button>
+              <Button
                 variant="gray"
                 className="px-2.5 py-1 text-xs"
                 disabled={!canClear}
@@ -387,7 +433,11 @@ export default function App() {
           ) : (
             <div className="space-y-3">
               {active.map((task) => (
-                <TaskCard key={task.id} task={task} />
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  onRequeueFailed={requestRequeueTask}
+                />
               ))}
             </div>
           )}
@@ -445,6 +495,39 @@ export default function App() {
           cancelLabel="Keep running"
           confirmVariant="red"
           onConfirm={() => void cancel()}
+        />
+      )}
+      {pendingRequeue && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPendingRequeue(null)
+          }}
+          title={pendingRequeue.kind === 'all' ? 'Requeue failed tasks?' : 'Requeue failed task?'}
+          description={
+            <>
+              <p>
+                {pendingRequeue.kind === 'all'
+                  ? `All ${requeueableTasks.length} failed task(s)`
+                  : basename(pendingRequeueTask?.inputPath ?? '')}{' '}
+                will return to the Queue; failed jobs are reset and their partial outputs deleted.
+              </p>
+              <p className="mt-2">
+                Completed jobs are also reset and their local outputs deleted, so the{' '}
+                {pendingRequeue.kind === 'all' ? 'tasks' : 'task'} will rerun from scratch.
+              </p>
+            </>
+          }
+          confirmLabel="Requeue Failed"
+          cancelLabel="Cancel"
+          confirmVariant="blue"
+          onConfirm={() => {
+            if (pendingRequeue.kind === 'all') {
+              void requeueFailedTasks()
+            } else {
+              void requeueFailedTask(pendingRequeue.taskId)
+            }
+          }}
         />
       )}
     </div>

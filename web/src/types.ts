@@ -10,6 +10,7 @@ export type Meta = {
   uploadEnabled: boolean
   initialSelectPath: string
   resetCompletedJobsOnCancel: boolean
+  resetCompletedJobsOnRequeueFailed: boolean
 }
 
 export type LoopState = 'idle' | 'running' | 'paused'

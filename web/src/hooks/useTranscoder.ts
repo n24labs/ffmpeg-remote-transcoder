@@ -111,6 +111,14 @@ export function useTranscoder() {
   const pause = useCallback(() => runAction(() => api.pause()), [runAction])
   const cancel = useCallback(() => runAction(() => api.cancel()), [runAction])
   const clear = useCallback(() => runAction(() => api.clear()), [runAction])
+  const requeueFailedTasks = useCallback(
+    () => runAction(() => api.requeueFailedTasks()),
+    [runAction],
+  )
+  const requeueFailedTask = useCallback(
+    (taskId: string) => runAction(() => api.requeueFailedTask(taskId)),
+    [runAction],
+  )
 
   const reorderQueue = useCallback(async (taskIds: string[]) => {
     setError(null)
@@ -156,6 +164,8 @@ export function useTranscoder() {
     pause,
     cancel,
     clear,
+    requeueFailedTasks,
+    requeueFailedTask,
     reorderQueue,
     deleteTask,
   }

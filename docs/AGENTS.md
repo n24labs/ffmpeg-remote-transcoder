@@ -60,6 +60,7 @@ Key settings (see `example.config.yaml` for all options and defaults):
 | `disable-skip-error-job` | `false` (default): failed File Jobs are skipped and remaining jobs continue. `true`: stop the whole batch on the first failure. |
 | `enable-auto-hide-completed-tasks` | `true`: automatically hide completed tasks; `false` (default): keep them until Clear. |
 | `enable-reset-completed-jobs-on-cancel` | `true`: Cancel also resets completed File Jobs (deleting their outputs) so tasks rerun from scratch; `false` (default): Cancel only resets unfinished jobs. |
+| `enable-reset-completed-jobs-on-requeue-failed` | `true`: Requeue Failed also resets completed File Jobs (deleting their outputs) so the whole task reruns; `false` (default): only failed jobs are reset, completed jobs are kept. |
 | `ffmpeg.install-path` | Directory containing `ffmpeg`/`ffprobe`; empty uses `PATH`. |
 | `ffmpeg.command-template-file` | Required path to the template file. |
 | `vapour-synth.source` | Empty: run `vspipe` from `PATH`. `uv`: run `uv run vspipe` with `workspace` as working directory. Only affects templates that define `vspipe`. |
@@ -171,7 +172,15 @@ The page has two panels: **Queue** and **Runner**.
   partial/output and temporary files, and returns unfinished tasks to the Queue. Completed jobs are
   kept unless `enable-reset-completed-jobs-on-cancel` is true.
 - **Clear** removes completed and failed tasks from Runner.
-- Pause and Cancel open a confirmation dialog explaining their effects.
+- **Requeue Failed** (Runner header, blue, between Cancel and Clear) moves every terminal task that
+  has failed jobs back to the Queue. Failed jobs are reset and their partial outputs deleted;
+  completed jobs are kept unless `enable-reset-completed-jobs-on-requeue-failed` is true (then
+  completed jobs are reset too, their outputs deleted, and the task reruns from scratch). The same
+  action is available per failed task from the `Requeue Failed` button on its card. Requeued tasks
+  keep their queue order; if the queue loop is running they are picked up automatically, otherwise
+  they wait in the Queue for Start.
+- Pause and Cancel open a confirmation dialog explaining their effects. When
+  `enable-reset-completed-jobs-on-requeue-failed` is true, Requeue Failed also asks for confirmation.
 
 ### Task cards
 

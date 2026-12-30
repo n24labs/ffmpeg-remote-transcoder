@@ -51,6 +51,11 @@ export const api = {
   pause: () => request<{ ok: boolean }>('/api/pause', { method: 'POST' }),
   cancel: () => request<{ ok: boolean }>('/api/cancel', { method: 'POST' }),
   clear: () => request<{ ok: boolean }>('/api/clear', { method: 'POST' }),
+  requeueFailedTasks: () => request<{ ok: boolean }>('/api/requeue-failed', { method: 'POST' }),
+  requeueFailedTask: (taskId: string) =>
+    request<{ ok: boolean }>(`/api/tasks/${encodeURIComponent(taskId)}/requeue-failed`, {
+      method: 'POST',
+    }),
   reorderQueue: (taskIds: string[]) =>
     request<{ ok: boolean }>('/api/queue/reorder', { method: 'POST', body: JSON.stringify({ taskIds }) }),
   deleteTask: (taskId: string) =>

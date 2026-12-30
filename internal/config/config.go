@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	yaml "gopkg.in/yaml.v3"
 )
 
 type Config struct {
@@ -40,6 +40,11 @@ type Config struct {
 	// ones, when Cancel is pressed so the task restarts from scratch; false
 	// (default) only resets unfinished jobs and keeps completed ones.
 	EnableResetCompletedJobsOnCancel bool `yaml:"enable-reset-completed-jobs-on-cancel"`
+
+	// EnableResetCompletedJobsOnRequeueFailed: true resets every job, including
+	// completed ones, when a failed task is requeued so it restarts from scratch;
+	// false (default) only resets failed jobs and keeps completed ones.
+	EnableResetCompletedJobsOnRequeueFailed bool `yaml:"enable-reset-completed-jobs-on-requeue-failed"`
 
 	Upload      UploadConfig      `yaml:"upload"`
 	FFmpeg      FFmpegConfig      `yaml:"ffmpeg"`

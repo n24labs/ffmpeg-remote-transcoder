@@ -96,6 +96,16 @@ func (t *Task) HasActiveJob() bool {
 	})
 }
 
+func (t *Task) HasFailedJob() bool {
+	return slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
+		return j.Status == JobFailed
+	})
+}
+
+func (t *Task) IsTerminal() bool {
+	return t.Status == TaskCompleted || t.Status == TaskFailed
+}
+
 func (t *Task) AllJobsCompleted() bool {
 	return len(t.FileJobs) > 0 && !slices.ContainsFunc(t.FileJobs, func(j *FileJob) bool {
 		return j.Status != JobCompleted

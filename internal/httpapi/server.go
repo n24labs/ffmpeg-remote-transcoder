@@ -69,6 +69,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/pause", s.handlePause)
 	mux.HandleFunc("POST /api/cancel", s.handleCancel)
 	mux.HandleFunc("POST /api/clear", s.handleClear)
+	mux.HandleFunc("POST /api/requeue-failed", s.handleRequeueFailed)
+	mux.HandleFunc("POST /api/tasks/{id}/requeue-failed", s.handleRequeueFailedTask)
 	mux.HandleFunc("POST /api/queue/reorder", s.handleReorderQueue)
 	mux.HandleFunc("DELETE /api/tasks/{id}", s.handleDeleteTask)
 	mux.HandleFunc("GET /api/browse", s.handleBrowse)
@@ -126,10 +128,11 @@ type templateInfo struct {
 }
 
 type metaResponse struct {
-	Templates                  []templateInfo `json:"templates"`
-	UploadEnabled              bool           `json:"uploadEnabled"`
-	InitialSelectPath          string         `json:"initialSelectPath"`
-	ResetCompletedJobsOnCancel bool           `json:"resetCompletedJobsOnCancel"`
+	Templates                         []templateInfo `json:"templates"`
+	UploadEnabled                     bool           `json:"uploadEnabled"`
+	InitialSelectPath                 string         `json:"initialSelectPath"`
+	ResetCompletedJobsOnCancel        bool           `json:"resetCompletedJobsOnCancel"`
+	ResetCompletedJobsOnRequeueFailed bool           `json:"resetCompletedJobsOnRequeueFailed"`
 }
 
 func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
@@ -144,10 +147,11 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, http.StatusOK, metaResponse{
-		Templates:                  infos,
-		UploadEnabled:              s.cfg.Upload.Enable,
-		InitialSelectPath:          s.cfg.InitialSelectPath,
-		ResetCompletedJobsOnCancel: s.cfg.EnableResetCompletedJobsOnCancel,
+		Templates:                         infos,
+		UploadEnabled:                     s.cfg.Upload.Enable,
+		InitialSelectPath:                 s.cfg.InitialSelectPath,
+		ResetCompletedJobsOnCancel:        s.cfg.EnableResetCompletedJobsOnCancel,
+		ResetCompletedJobsOnRequeueFailed: s.cfg.EnableResetCompletedJobsOnRequeueFailed,
 	})
 }
 
@@ -194,6 +198,20 @@ func (s *Server) handleCancel(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleClear(w http.ResponseWriter, r *http.Request) {
 	s.engine.Clear()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleRequeueFailed(w http.ResponseWriter, r *http.Request) {
+	s.engine.RequeueFailedTasks()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleRequeueFailedTask(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := s.engine.RequeueFailedTask(id); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

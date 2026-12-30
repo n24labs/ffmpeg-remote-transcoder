@@ -1,0 +1,207 @@
+package engine
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"ffmpeg-remote-transcoder/internal/config"
+	"ffmpeg-remote-transcoder/internal/hub"
+	"ffmpeg-remote-transcoder/internal/model"
+	"ffmpeg-remote-transcoder/internal/store"
+)
+
+func newRequeueTestEngine(t *testing.T, resetCompleted bool) *Engine {
+	t.Helper()
+	ws := t.TempDir()
+	st, err := store.Open(filepath.Join(ws, "transcoder.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return &Engine{
+		cfg: &config.Config{
+			Workspace:                               ws,
+			EnableResetCompletedJobsOnRequeueFailed: resetCompleted,
+		},
+		store:     st,
+		hub:       hub.New(func() any { return nil }),
+		tasks:     make(map[string]*model.Task),
+		jobRuns:   make(map[string]*jobRun),
+		loopState: LoopIdle,
+	}
+}
+
+func writeTestFile(t *testing.T, path string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func addTestTask(e *Engine, task *model.Task) {
+	e.tasks[task.ID] = task
+	e.saveTaskLocked(task)
+}
+
+func TestRequeueFailedTasksKeepsCompletedJobsByDefault(t *testing.T) {
+	e := newRequeueTestEngine(t, false)
+	out := t.TempDir()
+	completedOut := filepath.Join(out, "completed.mp4")
+	failedOut := filepath.Join(out, "failed.mp4")
+	skippedOut := filepath.Join(out, "skipped.mp4")
+	writeTestFile(t, completedOut)
+	writeTestFile(t, failedOut)
+	writeTestFile(t, skippedOut)
+
+	failedTask := &model.Task{
+		ID:         "A",
+		Status:     model.TaskFailed,
+		Error:      "boom",
+		QueueOrder: 1,
+		StartedAt:  new(int64(1)),
+		FinishedAt: new(int64(2)),
+		FileJobs: []*model.FileJob{
+			{ID: "j1", OutputPath: completedOut, Status: model.JobCompleted, Progress: 100},
+			{ID: "j2", OutputPath: failedOut, Status: model.JobFailed, Error: "ffmpeg failed", Command: "ffmpeg ...", Progress: 20},
+			{ID: "j3", OutputPath: skippedOut, Status: model.JobFailed, Error: "skipped: stopped after previous error"},
+		},
+	}
+	completedTask := &model.Task{
+		ID:         "B",
+		Status:     model.TaskCompleted,
+		QueueOrder: 2,
+		FileJobs: []*model.FileJob{
+			{ID: "j4", OutputPath: filepath.Join(out, "b.mp4"), Status: model.JobCompleted, Progress: 100},
+		},
+	}
+	queuedTask := &model.Task{
+		ID:         "C",
+		Status:     model.TaskQueued,
+		QueueOrder: 3,
+		FileJobs: []*model.FileJob{
+			{ID: "j5", OutputPath: filepath.Join(out, "c.mp4"), Status: model.JobQueued},
+		},
+	}
+	runningTask := &model.Task{
+		ID:         "D",
+		Status:     model.TaskRunning,
+		QueueOrder: 4,
+		FileJobs: []*model.FileJob{
+			{ID: "j6", OutputPath: filepath.Join(out, "d.mp4"), Status: model.JobFailed, Error: "failed"},
+			{ID: "j7", OutputPath: filepath.Join(out, "d2.mp4"), Status: model.JobQueued},
+		},
+	}
+	for _, task := range []*model.Task{failedTask, completedTask, queuedTask, runningTask} {
+		addTestTask(e, task)
+	}
+
+	if got := e.RequeueFailedTasks(); got != 1 {
+		t.Fatalf("RequeueFailedTasks() = %d, want 1", got)
+	}
+
+	if failedTask.Status != model.TaskQueued || failedTask.Error != "" ||
+		failedTask.StartedAt != nil || failedTask.FinishedAt != nil {
+		t.Fatalf("failed task not cleanly requeued: %+v", failedTask)
+	}
+	if failedTask.QueueOrder != 1 {
+		t.Fatalf("QueueOrder = %d, want 1", failedTask.QueueOrder)
+	}
+	if failedTask.FileJobs[0].Status != model.JobCompleted || failedTask.FileJobs[0].Progress != 100 {
+		t.Fatalf("completed job should be kept: %+v", failedTask.FileJobs[0])
+	}
+	for _, job := range failedTask.FileJobs[1:] {
+		if job.Status != model.JobQueued || job.Error != "" || job.Command != "" || job.Progress != 0 {
+			t.Fatalf("failed/skipped job not reset: %+v", job)
+		}
+	}
+	if _, err := os.Stat(completedOut); err != nil {
+		t.Fatalf("completed output should be kept: %v", err)
+	}
+	for _, path := range []string{failedOut, skippedOut} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("failed output %s should be removed, stat err = %v", path, err)
+		}
+	}
+	if completedTask.Status != model.TaskCompleted || queuedTask.Status != model.TaskQueued ||
+		runningTask.Status != model.TaskRunning || runningTask.FileJobs[0].Status != model.JobFailed {
+		t.Fatalf("non-eligible tasks changed: completed=%+v queued=%+v running=%+v",
+			completedTask, queuedTask, runningTask)
+	}
+
+	if got := e.RequeueFailedTasks(); got != 0 {
+		t.Fatalf("second RequeueFailedTasks() = %d, want 0", got)
+	}
+
+	loaded, err := e.store.LoadTasks(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range loaded {
+		if task.ID == "A" && (task.Status != model.TaskQueued || task.FileJobs[1].Status != model.JobQueued) {
+			t.Fatalf("requeued state not persisted: %+v", task)
+		}
+	}
+}
+
+func TestRequeueFailedTaskResetsCompletedWhenConfigured(t *testing.T) {
+	e := newRequeueTestEngine(t, true)
+	out := t.TempDir()
+	completedOut := filepath.Join(out, "completed.mp4")
+	failedOut := filepath.Join(out, "failed.mp4")
+	writeTestFile(t, completedOut)
+	writeTestFile(t, failedOut)
+
+	task := &model.Task{
+		ID:         "A",
+		Status:     model.TaskFailed,
+		Error:      "boom",
+		QueueOrder: 5,
+		FileJobs: []*model.FileJob{
+			{ID: "j1", OutputPath: completedOut, Status: model.JobCompleted, Progress: 100},
+			{ID: "j2", OutputPath: failedOut, Status: model.JobFailed, Error: "err", Command: "cmd"},
+		},
+	}
+	addTestTask(e, task)
+
+	if err := e.RequeueFailedTask("A"); err != nil {
+		t.Fatal(err)
+	}
+	if task.Status != model.TaskQueued || task.Error != "" || task.QueueOrder != 5 {
+		t.Fatalf("task not requeued correctly: %+v", task)
+	}
+	for _, job := range task.FileJobs {
+		if job.Status != model.JobQueued || job.Error != "" || job.Command != "" || job.Progress != 0 {
+			t.Fatalf("job not fully reset: %+v", job)
+		}
+	}
+	for _, path := range []string{completedOut, failedOut} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("output %s should be removed, stat err = %v", path, err)
+		}
+	}
+
+	// Repeated requeue of an already-queued task is a no-op.
+	if err := e.RequeueFailedTask("A"); err != nil {
+		t.Fatalf("second requeue error = %v", err)
+	}
+	if err := e.RequeueFailedTask("missing"); err == nil {
+		t.Fatal("requeue missing task: want error")
+	}
+
+	queuedTask := &model.Task{
+		ID:     "Q",
+		Status: model.TaskQueued,
+		FileJobs: []*model.FileJob{
+			{ID: "q1", Status: model.JobQueued},
+		},
+	}
+	addTestTask(e, queuedTask)
+	if err := e.RequeueFailedTask("Q"); err != nil {
+		t.Fatal(err)
+	}
+	if queuedTask.Status != model.TaskQueued || queuedTask.FileJobs[0].Status != model.JobQueued {
+		t.Fatalf("queued task should not change: %+v", queuedTask)
+	}
+}

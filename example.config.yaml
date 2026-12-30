@@ -49,6 +49,13 @@ enable-auto-hide-completed-tasks: false
 enable-reset-completed-jobs-on-cancel: false
 
 # optional
+# Whether to also reset completed Jobs when requeuing a failed task
+# Disabled by default (false): requeue resets only failed Jobs and keeps completed ones
+# When true: requeue resets all Jobs (including completed) to queued so the task restarts from scratch
+# Note: resetting a completed Job deletes its local transcoded output file
+enable-reset-completed-jobs-on-requeue-failed: false
+
+# optional
 # Upload transcoded files to the cloud
 upload:
   # Disabled by default (false); set to true to enable

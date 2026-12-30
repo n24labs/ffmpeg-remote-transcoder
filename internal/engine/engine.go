@@ -430,6 +430,73 @@ func (e *Engine) Clear() {
 	}
 }
 
+// RequeueFailedTasks moves every terminal task that has at least one failed job
+// back to the queue. Completed jobs are kept unless
+// enable-reset-completed-jobs-on-requeue-failed is true.
+func (e *Engine) RequeueFailedTasks() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	count := 0
+	for _, task := range e.tasks {
+		if e.requeueFailedTaskLocked(task) {
+			count++
+		}
+	}
+	if count > 0 && e.loopState == LoopRunning {
+		e.scheduleLocked()
+	}
+	return count
+}
+
+// RequeueFailedTask moves one terminal task with failed jobs back to the queue.
+// It is a no-op when the task is not terminal or has no failed jobs.
+func (e *Engine) RequeueFailedTask(taskID string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	task, ok := e.tasks[taskID]
+	if !ok {
+		return errors.New("task not found")
+	}
+	if e.requeueFailedTaskLocked(task) && e.loopState == LoopRunning {
+		e.scheduleLocked()
+	}
+	return nil
+}
+
+func (e *Engine) requeueFailedTaskLocked(task *model.Task) bool {
+	if !task.IsTerminal() || !task.HasFailedJob() {
+		return false
+	}
+
+	if e.cfg.EnableResetCompletedJobsOnRequeueFailed {
+		for _, job := range task.FileJobs {
+			if job.Status == model.JobCompleted || job.Status == model.JobFailed {
+				if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					slog.Warn("remove output for requeue failed failed", "path", job.OutputPath, "error", err)
+				}
+			}
+		}
+		task.ResetAllJobs()
+	} else {
+		for _, job := range task.FileJobs {
+			if job.Status == model.JobFailed {
+				if err := os.Remove(job.OutputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					slog.Warn("remove failed output for requeue failed failed", "path", job.OutputPath, "error", err)
+				}
+			}
+		}
+		task.ResetUnfinishedJobs()
+	}
+
+	task.Status = model.TaskQueued
+	task.Error = ""
+	task.StartedAt = nil
+	task.FinishedAt = nil
+	e.saveTaskLocked(task)
+	e.broadcastTaskLocked(task)
+	return true
+}
+
 func (e *Engine) ReorderQueue(taskIDs []string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
