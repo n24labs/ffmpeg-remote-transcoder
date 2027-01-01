@@ -22,9 +22,9 @@ A self-hosted, single-binary web application for remote batch video transcoding.
 
 | Platform | Arch | Download |
 | --- | --- | --- |
-| Windows | x86_64 | [Download](https://github.com/n24labs/ffmpeg-remote-transcoder/releases/download/v0.2.0/transcoder-windows-amd64.zip) |
-| macOS | ARM64 | [Download](https://github.com/n24labs/ffmpeg-remote-transcoder/releases/download/v0.2.0/transcoder-darwin-arm64.zip) |
-| Linux | x86_64 | [Download](https://github.com/n24labs/ffmpeg-remote-transcoder/releases/download/v0.2.0/transcoder-linux-amd64.zip) |
+| Windows | x86_64 | [Download](https://github.com/xy24-dev/ffmpeg-remote-transcoder/releases/download/v0.2.0/transcoder-windows-amd64.zip) |
+| macOS | ARM64 | [Download](https://github.com/xy24-dev/ffmpeg-remote-transcoder/releases/download/v0.2.0/transcoder-darwin-arm64.zip) |
+| Linux | x86_64 | [Download](https://github.com/xy24-dev/ffmpeg-remote-transcoder/releases/download/v0.2.0/transcoder-linux-amd64.zip) |
 
 # Quick Start
 
