@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { basename, formatPercent, formatSpeed, formatTime } from '../format'
 import type { FileJob, JobStatus, Task, TaskStatus } from '../types'
 import { Badge, Button, ProgressBar } from './ui'
@@ -129,31 +129,29 @@ function FilePathRow({ label, value, copyLabel }: { label: string; value: string
 }
 
 function TaskMeta({ task }: { task: Task }) {
-  const outputPath =
-    task.templateType === 'file'
-      ? (task.fileJobs[0]?.outputPath ?? task.outputDir)
-      : task.outputDir
+  const isFile = task.templateType === 'file'
+  const outputPath = isFile ? (task.fileJobs[0]?.outputPath ?? task.outputDir) : task.outputDir
   const rows = [
     { label: 'Template', value: task.template, copy: false },
-    { label: 'Input', value: task.inputPath, copy: true },
-    { label: 'Output', value: outputPath, copy: true },
+    { label: isFile ? 'Input File' : 'Input Folder', value: task.inputPath, copy: true },
+    { label: isFile ? 'Output File' : 'Output Folder', value: outputPath, copy: true },
   ]
 
   return (
-    <div className="space-y-2 rounded-md border border-zinc-800 bg-zinc-950/40 px-3 py-2.5">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-2 rounded-md border border-zinc-800 bg-zinc-950/40 px-3 py-2.5">
       {rows.map((row) => (
-        <div key={row.label} className="flex items-start gap-2">
-          <span className="w-[68px] shrink-0 font-mono text-[11px] leading-relaxed text-zinc-500">
+        <Fragment key={row.label}>
+          <span className="whitespace-nowrap text-right font-mono text-[11px] leading-relaxed text-sky-300">
             {row.label}:
           </span>
           <span
-            className="min-w-0 flex-1 break-all font-mono text-[11px] leading-relaxed text-zinc-200"
+            className="min-w-0 break-all font-mono text-[11px] leading-relaxed text-zinc-100"
             title={row.value}
           >
             {row.value || '—'}
           </span>
-          {row.copy && <CopyButton value={row.value} label={row.label.toLowerCase()} />}
-        </div>
+          {row.copy ? <CopyButton value={row.value} label={row.label.toLowerCase()} /> : <span />}
+        </Fragment>
       ))}
     </div>
   )
