@@ -1,3 +1,9 @@
+<h1>
+  <a href="https://github.com/n24labs/ffmpeg-remote-transcoder">
+    <img src="./docs/.images/readme-main.png" alt="ffmpeg-remote-transcoder">
+  </a>
+</h1>
+
 # ffmpeg-remote-transcoder
 
 A self-hosted, single-binary web transcoder for batch ffmpeg jobs.
@@ -26,7 +32,9 @@ transcoder -c config.yaml
 2. Open the extracted folder as your AI agent workspace.
 3. Send a prompt like the following, filling in your own input/output folders and requirements:
 
-> Read `AGENTS.md` and the example files under `docs/`. Help me configure `config.yaml` and `tmpl.yaml` for my batch ffmpeg transcoding job. Ask me for any missing details (input folder or file, output folder, transcode options or target format, upload settings). Check that the configuration is valid, then start the server with `transcoder -c config.yaml` (on Windows: `.\transcoder.exe -c config.yaml`) and tell me the URL to open.
+```
+Read `AGENTS.md` and the example files under `docs/`. Help me configure `config.yaml` and `tmpl.yaml` for my batch ffmpeg transcoding job. Ask me for any missing details (input folder or file, output folder, transcode options or target format, upload settings). Check that the configuration is valid, then start the server with `transcoder -c config.yaml` (on Windows: `.\transcoder.exe -c config.yaml`) and tell me the URL to open.
+```
 
 ## License
 
