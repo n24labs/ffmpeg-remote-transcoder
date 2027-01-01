@@ -6,25 +6,43 @@
 
 # ffmpeg-remote-transcoder
 
-A self-hosted, single-binary web transcoder for batch ffmpeg jobs.
+A self-hosted, single-binary web application for remote batch video transcoding.
+
+# Features
+
+- **Remote transcoding**: run it on a more powerful server and control it from any browser.
+- **Single-file deployment**: one executable with the web UI embedded; no additional dependencies required.
+- **Task management**: organize batch transcoding tasks with a queue.
+- **Customizable command templates**: define FFmpeg command templates to control encoding, filtering, audio, subtitles and output options.
+- **VapourSynth support**: preprocess frames with `.vpy` scripts through `vspipe` ([VapourSynth](https://www.vapoursynth.com/)).
+- **Cloud storage upload**: upload transcoded outputs using [rclone](https://rclone.org) or [aliyunpan-cli](https://github.com/tickstep/aliyunpan).
+  - **Encrypted upload**: optionally pack outputs into encrypted 7z archives before upload ([7-Zip](https://www.7-zip.org/)).
 
 # Downloads
 
-| OS  | link |
-| --- | --- |
-| Windows x86_64     | placeholder |
-| Linux x86_64 | placeholder |
-| macOS ARM64                | placeholder |
+| Platform | Architecture | Download |
+| --- | --- | --- |
+| Windows | x86_64 | [Download](...) |
+| Linux | x86_64 | [Download](...) |
+| macOS | ARM64 | [Download](...) |
 
 # Quick Start
 
-1. Edit config.yaml and tmpl.yaml
-2. Start the server:
+**Prerequisites**
+
+- FFmpeg installed and available in PATH.
+- Additional tools such as `vspipe`, `rclone` and `7z` are only required when using.
+
+**Configuration**
+
+- Edit `config.yaml` and `tmpl.yaml` to configure the transcoder and command templates.
+
+**Run**
 
 ```bash
 transcoder -c config.yaml
 ```
-3. Open `http://127.0.0.1:8611/` in a browser (or the configured `host`/`port`).
+Open `http://127.0.0.1:8611/` in a browser (or the configured `host`/`port`).
 
 # Start with an AI Agent
 
@@ -32,8 +50,25 @@ transcoder -c config.yaml
 2. Open the extracted folder as your AI agent workspace.
 3. Send a prompt like the following, filling in your own input/output folders and requirements:
 
-```
-Read `AGENTS.md` and the example files under `docs/`. Help me configure `config.yaml` and `tmpl.yaml` for my batch ffmpeg transcoding job. Ask me for any missing details (input folder or file, output folder, transcode options or target format, upload settings). Check that the configuration is valid, then start the server with `transcoder -c config.yaml` (on Windows: `.\transcoder.exe -c config.yaml`) and tell me the URL to open.
+```text
+Read AGENTS.md and the examples under docs/.
+
+Help me configure config.yaml and tmpl.yaml for my video transcoding workflow.
+
+Ask me about any missing information, such as:
+- Input files or directories
+- Output directory
+- Video encoding and processing requirements
+- Audio and subtitle handling
+- Upload settings
+
+Validate the configuration before starting the server.
+
+Then start the transcoder:
+- Windows: .\transcoder.exe -c config.yaml
+- Linux/macOS: ./transcoder -c config.yaml
+
+Finally, tell me the URL to open in my browser.
 ```
 
 ## License
