@@ -1,12 +1,20 @@
-<h1>
-  <a href="https://github.com/n24labs/ffmpeg-remote-transcoder">
-    <img src="./docs/.images/readme-main.png" alt="ffmpeg-remote-transcoder">
-  </a>
-</h1>
+<div align="center">
 
 # ffmpeg-remote-transcoder
 
-A self-hosted, single-binary web application for remote batch video transcoding.
+**A self-hosted, single-binary web application for remote batch video transcoding.**
+
+[![Windows](https://img.shields.io/badge/Windows-x86__64-0078D4?logo=windows)](https://github.com/xy24-dev/ffmpeg-remote-transcoder/releases)
+[![macOS](https://img.shields.io/badge/macOS-ARM64-black?logo=apple)](https://github.com/xy24-dev/ffmpeg-remote-transcoder/releases)
+[![Linux](https://img.shields.io/badge/Linux-x86__64-FCC624?logo=linux&logoColor=black)](https://github.com/xy24-dev/ffmpeg-remote-transcoder/releases)
+[![License](https://img.shields.io/github/license/xy24-dev/ffmpeg-remote-transcoder)](LICENSE)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/.images/readme-main.png">
+  <img src="./docs/.images/readme-main.png" width="960" alt="ffmpeg-remote-transcoder">
+</picture>
+
+</div>
 
 # Features
 
