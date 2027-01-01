@@ -3,6 +3,7 @@ package template
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -88,7 +89,8 @@ func (t *Template) prepare(workspace string) error {
 	}
 	ext := strings.ToLower(filepath.Ext(t.OutfileFileSuffix))
 	if !slices.Contains(allowedOutputExt, ext) {
-		return fmt.Errorf("outfile-file-suffix %q must end with one of %v", t.OutfileFileSuffix, allowedOutputExt)
+		slog.Warn("outfile-file-suffix is not a common media extension; continuing, but transcoding or playback may fail",
+			"template", t.Name, "outfile-file-suffix", t.OutfileFileSuffix, "common", allowedOutputExt)
 	}
 
 	for i, s := range t.InputFileSuffixFilter {

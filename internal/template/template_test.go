@@ -30,6 +30,30 @@ const testTemplateYAML = `- name: test-folder
     - '${OUTFILE}'
 `
 
+func TestLoadAllowsNonStandardOutputSuffixWithWarning(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "tmpl.yaml")
+	content := `- name: audio
+  type: folder
+  input-file-suffix-filter: ['.mp4']
+  outfile-file-suffix: -out.m4a
+  command-template:
+    - 'ffmpeg -y'
+    - '${INPUTFILE}'
+    - '${OUTFILE}'
+`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set, err := Load(path, dir)
+	if err != nil {
+		t.Fatalf("Load() error = %v, want non-standard suffix to be allowed", err)
+	}
+	if _, ok := set.Get("audio"); !ok {
+		t.Fatal("audio template not loaded")
+	}
+}
+
 func loadTestSet(t *testing.T) *Set {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "tmpl.yaml")

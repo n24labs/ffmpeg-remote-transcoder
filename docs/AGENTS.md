@@ -93,7 +93,7 @@ Templates live in the file referenced by `ffmpeg.command-template-file`.
 - name: hevc-4k
   type: folder                                  # folder | file
   input-file-suffix-filter: ['.mp4', '.mov']    # folder mode only
-  outfile-file-suffix: -4k.mp4                  # must end with .mp4 .mkv .webm .mov
+  outfile-file-suffix: -4k.mp4                  # common: .mp4 .mkv .webm .mov (other suffixes warn)
   command-template:
     - 'ffmpeg -y'
     - '${INPUTFILE}'

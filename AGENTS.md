@@ -90,7 +90,7 @@ Naming convention: `enable-*` means opt-in (default disabled), `disable-*` means
 - name: my-template
   type: folder            # folder | file
   input-file-suffix-filter: ['.mp4', '.mov', '.avi']   # folder mode only
-  outfile-file-suffix: -4k.mp4                          # .mp4 .mkv .webm .mov
+  outfile-file-suffix: -4k.mp4                          # common: .mp4 .mkv .webm .mov (others warn)
   command-template:
     - 'ffmpeg -y'
     - '${INPUTFILE}'
